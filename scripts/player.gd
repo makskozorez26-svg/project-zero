@@ -565,8 +565,14 @@ func take_enemy_damage(amount,attacker_name = "BOT"):
     if health <= 0:
         if is_instance_valid(world):
             world.register_player_death(attacker_name)
-        health = 100
-        global_position = Vector3(0,1,25) if world.player_side == "CT" else Vector3(0,1,-25)
+        if is_instance_valid(world) and world.selected_mode == 1:
+            health = 0
+            velocity = Vector3.ZERO
+            set_physics_process(false)
+            world._finish_bomb_round(world.player_side == "CT")
+        else:
+            health = 100
+            global_position = Vector3(0,1,25) if world.player_side == "CT" else Vector3(0,1,-25)
     if is_instance_valid(world):
         world.update_hud()
 
