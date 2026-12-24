@@ -35,7 +35,7 @@ func _build_visual():
 
 func _physics_process(delta):
     age += delta
-    if age >= max_lifetime or not is_instance_valid(shooter) or not is_instance_valid(shooter.world) or shooter.world.enemies_left <= 0:
+    if age >= max_lifetime or not is_instance_valid(shooter) or not is_instance_valid(shooter.world) or not shooter.world.combat_active or shooter.world.enemies_left <= 0:
         queue_free()
         return
     var old_position = global_position
