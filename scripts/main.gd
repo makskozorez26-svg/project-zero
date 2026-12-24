@@ -224,15 +224,13 @@ func _add_menu_button(label_text, callback):
     menu_root.add_child(b)
     return b
 
-func _menu_label(parent: Control, text_value: String, pos: Vector2, box_size: Vector2, font_size: int, color: Color, bold := false):
+func _menu_label(parent: Control, text_value: String, pos: Vector2, box_size: Vector2, font_size: int, color: Color):
     var label = Label.new()
     label.text = text_value
     label.position = pos
     label.size = box_size
     label.add_theme_font_size_override("font_size",font_size)
     label.add_theme_color_override("font_color",color)
-    if bold:
-        label.add_theme_font_override("font",ThemeDB.fallback_font)
     parent.add_child(label)
     return label
 
