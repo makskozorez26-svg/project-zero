@@ -60,6 +60,10 @@ var hitmarker_timer = 0.0
 var profile_stats = {"kills":0,"headshots":0,"matches":0,"wins":0}
 var session_kills = 0
 var session_headshots = 0
+var buy_layer
+var buy_active = false
+var buy_timer = 0.0
+var buy_timer_label
 
 func _ready():
     _load_save()
@@ -510,7 +514,8 @@ func _choose_weapon(id):
 
 func _start_game():
     set_process(true)
-    combat_active = true
+    combat_active = false
+    buy_active = false
     player_side = "CT" if selected_side == 0 else "T"
     bomb_planted = false
     bomb_timer = 0.0
@@ -529,6 +534,102 @@ func _start_game():
     _spawn_player()
     _spawn_enemies()
     _build_hud()
+    player.set_physics_process(false)
+    _show_buy_menu()
+    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _show_buy_menu():
+    buy_active = true
+    buy_timer = 18.0
+    buy_layer = CanvasLayer.new()
+    buy_layer.layer = 20
+    add_child(buy_layer)
+    var shade = ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.005,0.012,0.02,0.88)
+    buy_layer.add_child(shade)
+    var panel = Panel.new()
+    panel.position = Vector2(365,45)
+    panel.size = Vector2(550,625)
+    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.99),Color(0.82,0.39,0.18,0.95)))
+    shade.add_child(panel)
+    var title = Label.new()
+    title.text = "ЗАКУПКА ПЕРЕД РАУНДОМ"
+    title.position = Vector2(28,18)
+    title.size = Vector2(490,38)
+    title.add_theme_font_size_override("font_size",24)
+    title.add_theme_color_override("font_color",Color(0.96,0.76,0.42))
+    panel.add_child(title)
+    buy_timer_label = Label.new()
+    buy_timer_label.position = Vector2(30,60)
+    buy_timer_label.size = Vector2(480,30)
+    buy_timer_label.add_theme_font_size_override("font_size",17)
+    buy_timer_label.add_theme_color_override("font_color",Color(0.76,0.87,0.91))
+    panel.add_child(buy_timer_label)
+    var list = VBoxContainer.new()
+    list.position = Vector2(28,105)
+    list.size = Vector2(490,430)
+    list.add_theme_constant_override("separation",7)
+    panel.add_child(list)
+    for id in WEAPONS.keys():
+        if id == "Knife":
+            continue
+        var data = WEAPONS[id]
+        var buy = Button.new()
+        buy.text = "%s     |     %d CR     |     DMG %d     MAG %d" % [str(data.name),int(data.price),int(data.damage),int(data.mag)]
+        buy.custom_minimum_size = Vector2(470,40)
+        buy.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        buy.add_theme_font_size_override("font_size",14)
+        buy.pressed.connect(_purchase_round_weapon.bind(id))
+        list.add_child(buy)
+    var hint = Label.new()
+    hint.text = "1 — основное   2 — пистолет   3 / Q — нож\nПокупка заменяет основное оружие. Пистолет и нож всегда доступны."
+    hint.position = Vector2(28,545)
+    hint.size = Vector2(490,45)
+    hint.add_theme_font_size_override("font_size",13)
+    hint.add_theme_color_override("font_color",Color(0.64,0.76,0.81))
+    panel.add_child(hint)
+    var start = Button.new()
+    start.text = "НАЧАТЬ РАУНД"
+    start.position = Vector2(28,590)
+    start.size = Vector2(490,42)
+    start.pressed.connect(_begin_combat_round)
+    panel.add_child(start)
+    _update_buy_timer_label()
+
+func _update_buy_timer_label():
+    if is_instance_valid(buy_timer_label):
+        buy_timer_label.text = "БАЛАНС: %d CR     |     СТАРТ ЧЕРЕЗ: %02d" % [credits,int(ceil(buy_timer))]
+
+func _purchase_round_weapon(id):
+    if not buy_active or not WEAPONS.has(id) or id == "Knife":
+        return
+    var price = int(WEAPONS[id].price)
+    if credits < price:
+        if is_instance_valid(buy_timer_label):
+            buy_timer_label.text = "НЕДОСТАТОЧНО КРЕДИТОВ  |  БАЛАНС %d CR" % credits
+        return
+    credits -= price
+    selected_weapon = id
+    if is_instance_valid(player):
+        player.equip_primary(WEAPONS[id])
+    _save()
+    _update_buy_timer_label()
+    update_hud()
+
+func _begin_combat_round():
+    if not buy_active:
+        return
+    buy_active = false
+    if is_instance_valid(buy_layer):
+        buy_layer.queue_free()
+    buy_layer = null
+    combat_active = true
+    if is_instance_valid(player):
+        player.set_physics_process(true)
+    for hostile in get_tree().get_nodes_in_group("hostile_units"):
+        if is_instance_valid(hostile):
+            hostile.set_physics_process(true)
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _ensure_fallback_camera():
@@ -999,6 +1100,11 @@ func show_hit_feedback(headshot, killed):
     hitmarker_timer = 0.8 if headshot else 0.22
 
 func _process(delta):
+    if buy_active:
+        buy_timer = maxf(0.0,buy_timer-delta)
+        _update_buy_timer_label()
+        if buy_timer <= 0.0:
+            _begin_combat_round()
     _update_bomb_mode(delta)
     if hitmarker_timer > 0.0:
         hitmarker_timer -= delta
@@ -1096,6 +1202,10 @@ func update_hud():
             health_text.add_theme_color_override("font_color", Color(0.45,0.95,0.68) if player.health > 25 else Color(1,0.28,0.18))
 
 func _return_to_menu():
+    buy_active = false
+    if is_instance_valid(buy_layer):
+        buy_layer.queue_free()
+    buy_layer = null
     if is_instance_valid(player):
         player.queue_free()
     if is_instance_valid(world_root):
