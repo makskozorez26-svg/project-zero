@@ -25,6 +25,8 @@ var health_flash = 0.0
 var jump_requested = false
 var recoil_pitch = 0.0
 var recoil_return_speed = 8.0
+var ground_acceleration = 24.0
+var ground_braking = 30.0
 var bullet_script = preload("res://scripts/projectile.gd")
 
 func setup(main, data):
@@ -208,12 +210,15 @@ func _physics_process(delta):
     if joystick_value.length() > 0.08:
         input_vector = joystick_value
     var direction = (transform.basis * Vector3(input_vector.x,0,input_vector.y)).normalized()
-    velocity.x = direction.x * speed
-    velocity.z = direction.z * speed
+    var target_velocity = direction * speed
+    var horizontal_rate = ground_acceleration if input_vector.length() > 0.08 else ground_braking
     if not is_on_floor():
+        horizontal_rate *= 0.32
         velocity.y -= 22.0 * delta
     else:
         velocity.y = -0.1
+    velocity.x = move_toward(velocity.x,target_velocity.x,horizontal_rate * delta)
+    velocity.z = move_toward(velocity.z,target_velocity.z,horizontal_rate * delta)
     if (Input.is_action_just_pressed("jump") or jump_requested) and is_on_floor():
         velocity.y = 6.0
     jump_requested = false
@@ -245,7 +250,9 @@ func _shoot():
         bullet_speed = 900.0
     elif kind == "smg":
         bullet_speed = 480.0
-    var spread = float(weapon_data.spread)
+    var movement_factor = clampf(Vector2(velocity.x,velocity.z).length() / 7.6,0.0,1.0)
+    var airborne_factor = 1.0 if not is_on_floor() else 0.0
+    var spread = float(weapon_data.spread) + movement_factor * 0.012 + airborne_factor * 0.018
     var direction = -camera.global_transform.basis.z
     for i in range(int(weapon_data.pellets)):
         var shot_direction = direction
