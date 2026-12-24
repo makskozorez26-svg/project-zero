@@ -142,6 +142,19 @@ func _build_weapon_model():
             _weapon_box(Vector3(0,0.12,-0.12),Vector3(0.07,0.045,0.27),dark)
             _weapon_box(Vector3(0,-0.08,-0.12),Vector3(0.08,0.17,0.14),body)
     _weapon_box(Vector3(0,0.09,0.04),Vector3(0.04,0.035,0.11),bronze)
+    # Additional long-gun silhouette: barrel, muzzle, top rail and iron sights.
+    if kind != "pistol" and kind != "revolver":
+        _weapon_box(Vector3(0,0.015,-0.34),Vector3(0.13,0.11,0.38),body)
+        _weapon_cylinder(Vector3(0,0,-0.63),0.027,0.42,steel)
+        _weapon_cylinder(Vector3(0,0,-0.86),0.038,0.075,dark)
+        _weapon_box(Vector3(0,0.105,-0.20),Vector3(0.075,0.045,0.31),dark)
+        _weapon_box(Vector3(0,0.16,-0.20),Vector3(0.035,0.075,0.045),steel)
+        _weapon_box(Vector3(0,0.12,-0.77),Vector3(0.045,0.06,0.05),dark)
+        _weapon_box(Vector3(0,-0.12,-0.13),Vector3(0.105,0.20,0.12),dark)
+        _weapon_box(Vector3(0,-0.19,0.12),Vector3(0.11,0.12,0.24),grip)
+    else:
+        _weapon_box(Vector3(0,0.11,-0.18),Vector3(0.045,0.045,0.05),steel)
+        _weapon_box(Vector3(0,-0.08,0.10),Vector3(0.105,0.12,0.12),grip)
 
 func _weapon_box(pos,size,mat):
     var mesh = MeshInstance3D.new()
@@ -170,6 +183,9 @@ func _input(event):
         pitch = clampf(pitch - event.relative.y * 0.0022,-1.35,1.35)
     if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# GUI buttons consume their own touches before the movement stick and look area.
+func _unhandled_input(event):
     if event is InputEventScreenTouch:
         var viewport_size = get_viewport().get_visible_rect().size
         if event.pressed:
@@ -194,6 +210,7 @@ func _input(event):
             yaw -= delta.x * 0.004
             pitch = clampf(pitch - delta.y * 0.004,-1.35,1.35)
             last_look = event.position
+
 
 func _physics_process(delta):
     rotation.y = yaw
@@ -336,7 +353,7 @@ func _make_mobile_ui():
     var reload_button = _make_button("RELOAD",Vector2(104,62),Vector2(-258,-112),Color(0.18,0.28,0.34,0.94))
     reload_button.pressed.connect(_reload)
     var jump_button = _make_button("JUMP",Vector2(88,62),Vector2(-150,-220),Color(0.19,0.35,0.28,0.94))
-    jump_button.pressed.connect(_jump)
+    jump_button.button_down.connect(_jump)
     var sprint_button = _make_button("SPRINT",Vector2(100,58),Vector2(-390,-112),Color(0.20,0.28,0.34,0.88))
     sprint_button.button_down.connect(func(): speed = 7.6)
     sprint_button.button_up.connect(func(): speed = 5.2)
@@ -359,6 +376,9 @@ func _make_button(label_text,button_size,offset,tint):
     button.anchor_right = 1
     button.anchor_bottom = 1
     button.modulate = tint
+    button.focus_mode = Control.FOCUS_NONE
+    button.mouse_filter = Control.MOUSE_FILTER_STOP
+    button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
     button.add_theme_font_size_override("font_size",16)
     mobile_ui.add_child(button)
     return button
