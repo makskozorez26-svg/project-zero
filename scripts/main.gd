@@ -32,6 +32,9 @@ var world_root
 var shop_detail
 var hitmarker
 var hitmarker_timer = 0.0
+var profile_stats = {"kills":0,"headshots":0,"matches":0,"wins":0}
+var session_kills = 0
+var session_headshots = 0
 
 func _ready():
     _load_save()
@@ -44,6 +47,7 @@ func _load_save():
         owned = cfg.get_value("profile", "owned", ["Pistol", "Rifle"])
         selected_weapon = str(cfg.get_value("profile", "weapon", "Rifle"))
         selected_map = int(cfg.get_value("profile", "map", 0))
+        profile_stats = cfg.get_value("profile", "stats", profile_stats)
         if not owned.has(selected_weapon):
             selected_weapon = "Rifle"
         selected_map = clampi(selected_map, 0, MAPS.size() - 1)
@@ -54,6 +58,7 @@ func _save():
     cfg.set_value("profile", "owned", owned)
     cfg.set_value("profile", "weapon", selected_weapon)
     cfg.set_value("profile", "map", selected_map)
+    cfg.set_value("profile", "stats", profile_stats)
     cfg.save("user://project_zero.cfg")
 
 func _show_loading_then_menu():
@@ -134,6 +139,8 @@ func _show_main_menu():
     _add_menu_button("DEPLOY  /  НАЧАТЬ ОПЕРАЦИЮ", _start_game)
     _add_menu_button("АРСЕНАЛ  /  МАГАЗИН", _show_shop)
     _add_menu_button("ЛОКАЦИЯ: " + MAPS[selected_map], _cycle_map)
+    _add_menu_button("ПРОФИЛЬ И СТАТИСТИКА", _show_profile)
+    _add_menu_button("ИНВЕНТАРЬ / ЭКИПИРОВКА", _show_inventory)
     var desc = Label.new()
     desc.text = "CURRENT LOADOUT\n%s\n\nЗачищай сектор. За каждого противника начисляется 100 CR.\nПопадание в голову наносит критический урон." % WEAPONS[selected_weapon].name
     desc.position = Vector2(690, 235)
@@ -152,6 +159,85 @@ func _cycle_map():
     selected_map = (selected_map + 1) % MAPS.size()
     _save()
     _show_main_menu()
+
+func _show_profile():
+    _make_menu_base("PLAYER PROFILE  /  COMBAT RECORD")
+    var panel = Panel.new()
+    panel.position = Vector2(650,190)
+    panel.size = Vector2(500,420)
+    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.035,0.055,0.07,0.96),Color(0.25,0.42,0.48,0.9)))
+    menu_layer.add_child(panel)
+    var avatar = Label.new()
+    avatar.text = "PZ"
+    avatar.position = Vector2(55,38)
+    avatar.size = Vector2(120,100)
+    avatar.add_theme_font_size_override("font_size",52)
+    avatar.add_theme_color_override("font_color",Color(0.92,0.34,0.2))
+    panel.add_child(avatar)
+    var player_name = Label.new()
+    player_name.text = "OPERATOR  /  ROOKIE"
+    player_name.position = Vector2(185,42)
+    player_name.size = Vector2(270,36)
+    player_name.add_theme_font_size_override("font_size",22)
+    player_name.add_theme_color_override("font_color",Color(0.92,0.96,0.98))
+    panel.add_child(player_name)
+    var kills = int(profile_stats.get("kills",0))
+    var headshots = int(profile_stats.get("headshots",0))
+    var level = 1 + int(kills / 25)
+    var xp = kills % 25
+    var stats = Label.new()
+    stats.text = "LEVEL  %02d     XP  %02d / 25\n\nMATCHES PLAYED     %d\nROUNDS WON              %d\nELIMINATIONS              %d\nHEADSHOTS                  %d\nHEADSHOT RATE           %.1f%%\nCREDITS                       %d CR" % [level,xp,int(profile_stats.get("matches",0)),int(profile_stats.get("wins",0)),kills,headshots,(100.0 * float(headshots) / maxf(1.0,float(kills))),credits]
+    stats.position = Vector2(55,165)
+    stats.size = Vector2(400,220)
+    stats.add_theme_font_size_override("font_size",18)
+    stats.add_theme_color_override("font_color",Color(0.7,0.82,0.87))
+    panel.add_child(stats)
+    var back = Button.new()
+    back.text = "НАЗАД"
+    back.position = Vector2(770,630)
+    back.size = Vector2(260,54)
+    back.pressed.connect(_show_main_menu)
+    menu_layer.add_child(back)
+
+func _show_inventory():
+    _make_menu_base("INVENTORY  /  EQUIPPED LOADOUT")
+    var panel = Panel.new()
+    panel.position = Vector2(650,190)
+    panel.size = Vector2(500,420)
+    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.035,0.055,0.07,0.96),Color(0.25,0.42,0.48,0.9)))
+    menu_layer.add_child(panel)
+    var title = Label.new()
+    title.text = "ACTIVE LOADOUT"
+    title.position = Vector2(34,28)
+    title.add_theme_font_size_override("font_size",22)
+    title.add_theme_color_override("font_color",Color(0.92,0.96,0.98))
+    panel.add_child(title)
+    var list = VBoxContainer.new()
+    list.position = Vector2(34,85)
+    list.size = Vector2(420,285)
+    list.add_theme_constant_override("separation",12)
+    panel.add_child(list)
+    for id in owned:
+        var data = WEAPONS.get(id,{})
+        if data.is_empty():
+            continue
+        var item = Label.new()
+        item.text = ("▶  " if id == selected_weapon else "     ") + str(data.name) + "     /     %d DMG     /     %d MAG" % [int(data.damage),int(data.mag)]
+        item.add_theme_font_size_override("font_size",17)
+        item.add_theme_color_override("font_color",Color(1.0,0.72,0.34) if id == selected_weapon else Color(0.72,0.82,0.86))
+        list.add_child(item)
+    var shop = Button.new()
+    shop.text = "ОТКРЫТЬ АРСЕНАЛ"
+    shop.position = Vector2(770,550)
+    shop.size = Vector2(260,54)
+    shop.pressed.connect(_show_shop)
+    menu_layer.add_child(shop)
+    var back = Button.new()
+    back.text = "НАЗАД"
+    back.position = Vector2(770,620)
+    back.size = Vector2(260,54)
+    back.pressed.connect(_show_main_menu)
+    menu_layer.add_child(back)
 
 func _show_shop():
     _make_menu_base("ARMORY  /  WEAPON SYSTEMS")
@@ -230,6 +316,10 @@ func _choose_weapon(id):
 
 func _start_game():
     menu_layer.visible = false
+    profile_stats.matches = int(profile_stats.get("matches",0)) + 1
+    session_kills = 0
+    session_headshots = 0
+    _save()
     _build_level()
     _spawn_player()
     _spawn_enemies()
@@ -439,11 +529,18 @@ func _spawn_enemies():
 func enemy_down(headshot = false):
     enemies_left = maxi(0, enemies_left - 1)
     credits += 100
+    profile_stats.kills = int(profile_stats.get("kills",0)) + 1
+    session_kills += 1
+    if headshot:
+        profile_stats.headshots = int(profile_stats.get("headshots",0)) + 1
+        session_headshots += 1
     _save()
     if is_instance_valid(status_label):
         status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
     if enemies_left <= 0:
         status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
+        profile_stats.wins = int(profile_stats.get("wins",0)) + 1
+        _save()
         _show_complete_button()
 
 func _show_complete_button():
