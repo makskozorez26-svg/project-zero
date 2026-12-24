@@ -44,8 +44,9 @@ func _part(parent,mesh_resource,pos,scale,material):
 func _build_model():
     model_root = Node3D.new()
     add_child(model_root)
-    var uniforms = [Color(0.10,0.15,0.17),Color(0.20,0.15,0.11),Color(0.08,0.14,0.11)]
-    var armor_colors = [Color(0.23,0.29,0.31),Color(0.31,0.24,0.17),Color(0.16,0.25,0.20)]
+    var is_terrorist = str(get_meta("team","T")) == "T"
+    var uniforms = [Color(0.10,0.15,0.17),Color(0.20,0.15,0.11),Color(0.08,0.14,0.11)] if not is_terrorist else [Color(0.24,0.20,0.14),Color(0.19,0.16,0.12),Color(0.16,0.17,0.15)]
+    var armor_colors = [Color(0.23,0.29,0.31),Color(0.31,0.24,0.17),Color(0.16,0.25,0.20)] if not is_terrorist else [Color(0.31,0.27,0.19),Color(0.27,0.20,0.14),Color(0.23,0.24,0.21)]
     var uniform = _material(uniforms[enemy_variant])
     var armor = _material(armor_colors[enemy_variant],0.28)
     var dark = _material(Color(0.025,0.034,0.039),0.38)
@@ -70,6 +71,10 @@ func _build_model():
     _part(model_root,SphereMesh.new(),Vector3(0,0.77,0.015),Vector3(0.25,0.20,0.23),armor)
     _part(model_root,BoxMesh.new(),Vector3(0,0.68,-0.185),Vector3(0.20,0.075,0.025),visor)
     _part(model_root,BoxMesh.new(),Vector3(0,0.52,-0.16),Vector3(0.19,0.12,0.07),dark)
+    if is_terrorist:
+        _part(model_root,CapsuleMesh.new(),Vector3(0,0.54,-0.205),Vector3(0.18,0.12,0.075),rubber)
+    else:
+        _part(model_root,BoxMesh.new(),Vector3(0,0.28,-0.305),Vector3(0.10,0.08,0.025),accent)
     _part(model_root,BoxMesh.new(),Vector3(0,0.89,0.01),Vector3(0.28,0.055,0.25),fabric)
     # Helmet rails, dual-lens night optics and padded comms headset.
     _part(model_root,BoxMesh.new(),Vector3(0,0.72,-0.205),Vector3(0.22,0.045,0.045),rubber)
