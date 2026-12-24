@@ -72,6 +72,10 @@ func _run_smoke_test() -> void:
         _fail("Tab scoreboard did not open")
         return
     game.toggle_scoreboard(false)
+    classic_player.take_enemy_damage(200,"BOT-TDM")
+    if classic_player.health != 100 or game.session_deaths != 1:
+        _fail("TDM player did not respawn after death")
+        return
 
     # Tactical bomb mode, terrorist side, sniper ADS and touch interaction.
     game._return_to_menu()
@@ -118,6 +122,10 @@ func _run_smoke_test() -> void:
     game.register_kill("BOT-TEST",true)
     if game.kill_feed_entries.is_empty() or not game.kill_feed_entries[0].contains("BOT-TEST"):
         _fail("nickname kill feed did not record a kill")
+    sniper_player.take_enemy_damage(200,"BOT-CT")
+    if sniper_player.health != 0 or game.round_wins_ct != 1:
+        _fail("bomb mode player incorrectly respawned instead of losing the round")
+        return
 
-    print("RUNTIME SMOKE TEST PASSED: classic mode, CT/T selection, sniper ADS, bomb planting, touch interaction and nickname kill feed")
+    print("RUNTIME SMOKE TEST PASSED: TDM respawn, round purchase, pistol/knife switching, scoreboard, bomb planting, round death and sniper ADS")
     quit(0)
