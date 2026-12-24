@@ -17,7 +17,7 @@ func _run_smoke_test():
     assert(is_instance_valid(game.player), "player was not created")
     assert(is_instance_valid(game.player.camera), "player camera was not created")
     assert(game.player.camera.current, "player camera is not current")
-    assert(get_root().get_camera_3d() != null, "viewport has no active camera")
+    assert(root.get_camera_3d() != null, "viewport has no active camera")
     assert(is_instance_valid(game.hud), "HUD was not created")
     assert(game.world_root.get_child_count() > 10, "level geometry was not created")
     print("RUNTIME SMOKE TEST PASSED: level, player, camera, HUD and geometry are active")
