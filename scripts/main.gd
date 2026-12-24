@@ -609,10 +609,17 @@ func _show_buy_menu():
             continue
         var data = WEAPONS[id]
         var buy = Button.new()
-        buy.text = "%s     |     %d CR     |     DMG %d     MAG %d" % [str(data.name),int(data.price),int(data.damage),int(data.mag)]
-        buy.custom_minimum_size = Vector2(470,40)
+        buy.text = "      %s     |     %d CR     |     DMG %d     MAG %d" % [str(data.name),int(data.price),int(data.damage),int(data.mag)]
+        buy.custom_minimum_size = Vector2(470,48)
         buy.alignment = HORIZONTAL_ALIGNMENT_LEFT
         buy.add_theme_font_size_override("font_size",14)
+        var weapon_icon = Control.new()
+        weapon_icon.position = Vector2(5,3)
+        weapon_icon.size = Vector2(92,40)
+        weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        weapon_icon.set_script(preload("res://scripts/weapon_icon.gd"))
+        weapon_icon.set("weapon_kind",str(data.get("kind","rifle")))
+        buy.add_child(weapon_icon)
         buy.pressed.connect(_purchase_round_weapon.bind(id))
         list.add_child(buy)
     var hint = Label.new()
