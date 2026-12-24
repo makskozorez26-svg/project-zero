@@ -329,6 +329,8 @@ func _shoot():
     var movement_factor = clampf(Vector2(velocity.x,velocity.z).length() / 7.6,0.0,1.0)
     var airborne_factor = 1.0 if not is_on_floor() else 0.0
     var spread = float(weapon_data.spread) + movement_factor * 0.012 + airborne_factor * 0.018
+    if is_aiming:
+        spread *= 0.12
     var max_range = 140.0 if kind == "sniper" or kind == "dmr" else 90.0
     var pellets = int(weapon_data.pellets)
     for i in range(pellets):
