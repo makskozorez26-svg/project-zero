@@ -124,6 +124,14 @@ func _build_model():
         _part(model_root,BoxMesh.new(),Vector3(side*0.27,-0.38,-0.07),Vector3(0.10,0.12,0.035),armor)
     _part(model_root,BoxMesh.new(),Vector3(0,0.02,0.19),Vector3(0.36,0.43,0.18),dark)
     _part(model_root,BoxMesh.new(),Vector3(0,0.02,0.285),Vector3(0.28,0.29,0.035),fabric)
+    # Extra fitted field equipment breaks up the toy-like silhouette.
+    for side in [-1.0,1.0]:
+        var shoulder_mark = _part(model_root,BoxMesh.new(),Vector3(side*0.35,0.24,-0.155),Vector3(0.12,0.075,0.025),accent if not is_terrorist else webbing)
+        shoulder_mark.rotation.z = side * -0.12
+        _part(model_root,BoxMesh.new(),Vector3(side*0.16,-0.53,-0.185),Vector3(0.12,0.075,0.035),dark)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.16,-0.53,-0.207),Vector3(0.085,0.045,0.018),webbing)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.34,-0.245),Vector3(0.16,0.055,0.035),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.36,-0.268),Vector3(0.09,0.028,0.018),accent)
     var antenna = _part(model_root,CylinderMesh.new(),Vector3(-0.25,0.34,0.06),Vector3(0.012,0.24,0.012),metal)
     antenna.rotation.z = -0.10
     # Reinforced glove cuffs, boot soles and shoulder unit markings.
