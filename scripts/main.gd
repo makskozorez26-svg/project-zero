@@ -35,6 +35,8 @@ var bomb_phase_timer = 0.0
 var bomb_hold_progress = 0.0
 var bomb_status_label
 var bomb_result = false
+var bomb_device
+var bomb_light
 var player
 var hud
 var menu_layer
@@ -850,6 +852,33 @@ func _finish_bomb_round(attacker_won):
     _save()
     _show_complete_button()
 
+func _spawn_bomb_device(pos):
+    if is_instance_valid(bomb_device):
+        bomb_device.queue_free()
+    bomb_device = Node3D.new()
+    bomb_device.name = "PlantedBombDevice"
+    bomb_device.position = pos + Vector3(0,0.22,0)
+    world_root.add_child(bomb_device)
+    var body = MeshInstance3D.new()
+    var body_mesh = BoxMesh.new()
+    body_mesh.size = Vector3(0.42,0.22,0.30)
+    body.mesh = body_mesh
+    body.material_override = _mat(Color(0.055,0.065,0.065),0.38,0.72)
+    bomb_device.add_child(body)
+    var display = MeshInstance3D.new()
+    var display_mesh = BoxMesh.new()
+    display_mesh.size = Vector3(0.19,0.09,0.018)
+    display.mesh = display_mesh
+    display.position = Vector3(0,0.07,-0.16)
+    display.material_override = _mat(Color(0.7,0.12,0.06),0.3,0.1,Color(1.0,0.08,0.02))
+    bomb_device.add_child(display)
+    bomb_light = OmniLight3D.new()
+    bomb_light.position = Vector3(0,0.25,0)
+    bomb_light.light_color = Color(1.0,0.08,0.025)
+    bomb_light.light_energy = 1.8
+    bomb_light.omni_range = 4.5
+    bomb_device.add_child(bomb_light)
+
 func _update_bomb_mode(delta):
     if selected_mode != 1 or bomb_result or not combat_active:
         return
@@ -858,14 +887,19 @@ func _update_bomb_mode(delta):
         bomb_planted = true
         bomb_position = bomb_site_b
         bomb_timer = 40.0
+        _spawn_bomb_device(bomb_position)
     if bomb_planted:
         bomb_timer = maxf(0.0,bomb_timer-delta)
+        if is_instance_valid(bomb_light):
+            bomb_light.light_energy = 0.7 + absf(sin(bomb_phase_timer * 5.0)) * 2.8
         if bomb_timer <= 0.0:
             _finish_bomb_round(true)
             return
         if player_side == "CT" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
             bomb_hold_progress += delta
             if bomb_hold_progress >= 4.0:
+                if is_instance_valid(bomb_device):
+                    bomb_device.queue_free()
                 _finish_bomb_round(false)
                 return
         elif player_side == "T" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
@@ -881,6 +915,7 @@ func _update_bomb_mode(delta):
                 bomb_planted = true
                 bomb_position = bomb_site_a if near_a else bomb_site_b
                 bomb_timer = 40.0
+                _spawn_bomb_device(bomb_position)
                 bomb_hold_progress = 0.0
         else:
             bomb_hold_progress = 0.0
