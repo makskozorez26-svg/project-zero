@@ -21,33 +21,72 @@ func _run_smoke_test() -> void:
         _fail("main controller did not load")
         return
 
+    # Classic-mode baseline.
     game._start_game()
     for frame in range(6):
         await process_frame
 
     if not is_instance_valid(game.get("world_root")):
-        _fail("level root was not created")
+        _fail("classic level root was not created")
         return
     if not is_instance_valid(game.get("player")):
-        _fail("player was not created")
+        _fail("classic player was not created")
         return
 
-    var player_node = game.get("player")
-    if not is_instance_valid(player_node.get("camera")):
-        _fail("player camera was not created")
-        return
-    if not player_node.get("camera").current:
-        _fail("player camera is not current")
+    var classic_player = game.get("player")
+    if not is_instance_valid(classic_player.get("camera")) or not classic_player.get("camera").current:
+        _fail("player camera was not created or is not current")
         return
     if root.get_camera_3d() == null:
         _fail("viewport has no active camera")
         return
     if not is_instance_valid(game.get("hud")):
-        _fail("HUD was not created")
+        _fail("classic HUD was not created")
         return
     if game.get("world_root").get_child_count() <= 10:
-        _fail("level geometry was not created")
+        _fail("classic level geometry was not created")
         return
 
-    print("RUNTIME SMOKE TEST PASSED: level, player, active camera, HUD and geometry are active")
+    # Tactical bomb mode, terrorist side, sniper ADS and touch interaction.
+    game._return_to_menu()
+    await process_frame
+    game.selected_mode = 1
+    game.selected_side = 1
+    game.selected_weapon = "Sniper"
+    game._start_game()
+    for frame in range(6):
+        await process_frame
+
+    if game.player_side != "T":
+        _fail("terrorist side selection was not applied")
+        return
+    if not is_instance_valid(game.get("bomb_status_label")):
+        _fail("bomb objective HUD was not created")
+        return
+    var sniper_player = game.get("player")
+    if not sniper_player.aim_button.visible:
+        _fail("sniper aim button is not visible")
+        return
+    sniper_player.aim_pressed = true
+    await physics_frame
+    if not sniper_player.is_aiming:
+        _fail("sniper ADS did not activate")
+        return
+    sniper_player.aim_pressed = false
+
+    sniper_player.global_position = game.bomb_site_a + Vector3(0,0.5,0)
+    sniper_player.interact_pressed = true
+    game._update_bomb_mode(3.1)
+    if not game.bomb_planted or not is_instance_valid(game.bomb_device):
+        _fail("bomb did not plant at site A from hold interaction")
+        return
+    if not sniper_player.use_button.visible:
+        _fail("bomb interaction button is not visible")
+        return
+
+    game.register_kill("BOT-TEST",true)
+    if game.kill_feed_entries.is_empty() or not game.kill_feed_entries[0].contains("BOT-TEST"):
+        _fail("nickname kill feed did not record a kill")
+
+    print("RUNTIME SMOKE TEST PASSED: classic mode, CT/T selection, sniper ADS, bomb planting, touch interaction and nickname kill feed")
     quit(0)
