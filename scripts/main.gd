@@ -18,6 +18,7 @@ const WEAPONS = {
 const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT", "OLD TOWN: MARKET"]
 const GAME_MODES = ["CLASSIC", "BOMB DEFUSAL"]
 const SIDES = ["CT / SPECIAL FORCES", "T / TERRORISTS"]
+const BOT_NICKS = ["Raven","Viper","Mako","Ghost","Kobra","Nomad","Stryke","Zero"]
 var credits = 500
 var owned = ["Pistol", "Rifle"]
 var selected_weapon = "Rifle"
@@ -822,7 +823,7 @@ func _spawn_enemies():
         enemy.position = spots[i]
         enemy.add_to_group("hostile_units")
         enemy.enemy_variant = i % 3
-        enemy.set_meta("callsign","BOT-%02d" % (i+1))
+        enemy.set_meta("callsign",BOT_NICKS[i % BOT_NICKS.size()])
         enemy.set_meta("team","T" if player_side == "CT" else "CT")
         world_root.add_child(enemy)
         enemy.setup(player, self)
