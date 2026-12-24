@@ -1284,10 +1284,9 @@ func _open_pause_menu():
     pause_layer.layer = 90
     pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(pause_layer)
-    get_tree().paused = true
     var shade = ColorRect.new()
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    shade.color = Color(0.005,0.012,0.02,0.82)
+    shade.color = Color(0.005,0.012,0.02,0.52)
     pause_layer.add_child(shade)
     var panel = Panel.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -1296,7 +1295,7 @@ func _open_pause_menu():
     panel.add_theme_stylebox_override("panel",_panel_style(Color(0.012,0.027,0.038,0.99),Color(0.86,0.35,0.17,1)))
     shade.add_child(panel)
     var title = Label.new()
-    title.text = "ОПЕРАЦИЯ ПРИОСТАНОВЛЕНА"
+    title.text = "МЕНЮ ИГРЫ"
     title.position = Vector2(28,28)
     title.size = Vector2(414,42)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1304,7 +1303,7 @@ func _open_pause_menu():
     title.add_theme_color_override("font_color",Color(0.97,0.72,0.39))
     panel.add_child(title)
     var sub = Label.new()
-    sub.text = "ИГРА НА ПАУЗЕ  /  ВЫБЕРИ ДЕЙСТВИЕ"
+    sub.text = "МАТЧ ПРОДОЛЖАЕТСЯ  /  ВЫБЕРИ ДЕЙСТВИЕ"
     sub.position = Vector2(30,82)
     sub.size = Vector2(410,28)
     sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1326,7 +1325,7 @@ func _open_pause_menu():
     exit.pressed.connect(_leave_match_to_menu)
     panel.add_child(exit)
     var hint = Label.new()
-    hint.text = "ESC  /  НАЖМИ ЕЩЁ РАЗ, ЧТОБЫ ПРОДОЛЖИТЬ"
+    hint.text = "ESC  /  ВЕРНУТЬСЯ В МАТЧ"
     hint.position = Vector2(30,320)
     hint.size = Vector2(410,22)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
