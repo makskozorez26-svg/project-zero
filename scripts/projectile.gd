@@ -11,6 +11,7 @@ var bullet_radius = 0.018
 
 func setup(owner_node, base_damage, head_mult, start_position, initial_velocity):
     shooter = owner_node
+    add_to_group("combat_projectiles")
     damage = base_damage
     head_multiplier = head_mult
     global_position = start_position
@@ -34,14 +35,14 @@ func _build_visual():
 
 func _physics_process(delta):
     age += delta
-    if age >= max_lifetime or not is_instance_valid(shooter):
+    if age >= max_lifetime or not is_instance_valid(shooter) or not is_instance_valid(shooter.world) or shooter.world.enemies_left <= 0:
         queue_free()
         return
     var old_position = global_position
     velocity.y -= gravity * delta
     var next_position = old_position + velocity * delta
     var query = PhysicsRayQueryParameters3D.create(old_position,next_position)
-    query.exclude = [shooter]
+    query.exclude = [shooter.get_rid()]
     query.collision_mask = 3
     query.collide_with_areas = true
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
