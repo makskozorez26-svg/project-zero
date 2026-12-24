@@ -95,6 +95,22 @@ func _make_menu_base(subtitle):
     stripe.color = Color(0.86, 0.25, 0.13)
     stripe.size = Vector2(7, 720)
     bg.add_child(stripe)
+    var backdrop = ColorRect.new()
+    backdrop.position = Vector2(620,0)
+    backdrop.size = Vector2(660,720)
+    backdrop.color = Color(0.035,0.065,0.08,0.72)
+    bg.add_child(backdrop)
+    for i in range(12):
+        var line = ColorRect.new()
+        line.position = Vector2(635 + i * 54,0)
+        line.size = Vector2(1,720)
+        line.color = Color(0.25,0.39,0.44,0.16)
+        bg.add_child(line)
+    var top_rule = ColorRect.new()
+    top_rule.position = Vector2(64,160)
+    top_rule.size = Vector2(1090,2)
+    top_rule.color = Color(0.42,0.55,0.59,0.32)
+    bg.add_child(top_rule)
     var title = Label.new()
     title.text = "PROJECT ZERO"
     title.position = Vector2(66, 42)
@@ -130,6 +146,19 @@ func _add_menu_button(label_text, callback):
     b.custom_minimum_size = Vector2(480, 62)
     b.add_theme_font_size_override("font_size", 21)
     b.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
+    var normal = StyleBoxFlat.new()
+    normal.bg_color = Color(0.055,0.085,0.105,0.96)
+    normal.border_color = Color(0.25,0.40,0.47,0.95)
+    normal.set_border_width_all(1)
+    normal.border_width_left = 5
+    normal.set_corner_radius_all(5)
+    normal.content_margin_left = 18
+    var hover = normal.duplicate()
+    hover.bg_color = Color(0.11,0.17,0.19,1)
+    hover.border_color = Color(0.88,0.35,0.19,1)
+    b.add_theme_stylebox_override("normal",normal)
+    b.add_theme_stylebox_override("hover",hover)
+    b.add_theme_stylebox_override("pressed",hover)
     b.pressed.connect(callback)
     menu_root.add_child(b)
     return b
@@ -141,13 +170,31 @@ func _show_main_menu():
     _add_menu_button("ЛОКАЦИЯ: " + MAPS[selected_map], _cycle_map)
     _add_menu_button("ПРОФИЛЬ И СТАТИСТИКА", _show_profile)
     _add_menu_button("ИНВЕНТАРЬ / ЭКИПИРОВКА", _show_inventory)
+    var showcase = Panel.new()
+    showcase.position = Vector2(665,205)
+    showcase.size = Vector2(505,390)
+    showcase.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.06,0.94),Color(0.34,0.48,0.54,0.9)))
+    menu_layer.add_child(showcase)
+    var weapon_art = Control.new()
+    weapon_art.position = Vector2(690,270)
+    weapon_art.size = Vector2(450,180)
+    weapon_art.set_script(preload("res://scripts/weapon_icon.gd"))
+    weapon_art.set("weapon_kind",str(WEAPONS[selected_weapon].kind))
+    showcase.add_child(weapon_art)
+    var weapon_title = Label.new()
+    weapon_title.text = "EQUIPPED  /  %s" % WEAPONS[selected_weapon].name.to_upper()
+    weapon_title.position = Vector2(28,24)
+    weapon_title.size = Vector2(440,36)
+    weapon_title.add_theme_font_size_override("font_size",20)
+    weapon_title.add_theme_color_override("font_color",Color(0.95,0.78,0.43))
+    showcase.add_child(weapon_title)
     var desc = Label.new()
-    desc.text = "CURRENT LOADOUT\n%s\n\nЗачищай сектор. За каждого противника начисляется 100 CR.\nПопадание в голову наносит критический урон." % WEAPONS[selected_weapon].name
-    desc.position = Vector2(690, 235)
-    desc.size = Vector2(500, 220)
-    desc.add_theme_font_size_override("font_size", 21)
-    desc.add_theme_color_override("font_color", Color(0.68, 0.79, 0.84))
-    menu_layer.add_child(desc)
+    desc.text = "FIELD DEPLOYMENT\n\nЗачисти сектор и получи 100 CR за каждого противника.\n\nHEADSHOT  /  CRITICAL DAMAGE"
+    desc.position = Vector2(28,245)
+    desc.size = Vector2(440,115)
+    desc.add_theme_font_size_override("font_size",17)
+    desc.add_theme_color_override("font_color",Color(0.68,0.79,0.84))
+    showcase.add_child(desc)
     var version = Label.new()
     version.text = "FIELD TEST BUILD 0.3  •  MULTI-TOUCH COMBAT"
     version.position = Vector2(72, 675)
@@ -539,6 +586,7 @@ func _spawn_enemies():
         var enemy = CharacterBody3D.new()
         enemy.set_script(EnemyScript)
         enemy.position = spots[i]
+        enemy.add_to_group("hostile_units")
         enemy.enemy_variant = i % 3
         world_root.add_child(enemy)
         enemy.setup(player, self)
@@ -555,10 +603,22 @@ func enemy_down(headshot = false):
     if is_instance_valid(status_label):
         status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
     if enemies_left <= 0:
+        _stop_combat_entities()
         status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
         profile_stats.wins = int(profile_stats.get("wins",0)) + 1
         _save()
         _show_complete_button()
+
+func _stop_combat_entities():
+    for hostile in get_tree().get_nodes_in_group("hostile_units"):
+        if is_instance_valid(hostile) and hostile.has_method("stop_combat"):
+            hostile.stop_combat()
+    for transient in get_tree().get_nodes_in_group("combat_transients"):
+        if is_instance_valid(transient):
+            transient.queue_free()
+    for projectile in get_tree().get_nodes_in_group("combat_projectiles"):
+        if is_instance_valid(projectile):
+            projectile.queue_free()
 
 func _show_complete_button():
     var complete = Button.new()
