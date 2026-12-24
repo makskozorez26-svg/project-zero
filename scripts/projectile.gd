@@ -43,6 +43,7 @@ func _physics_process(delta):
     var query = PhysicsRayQueryParameters3D.create(old_position,next_position)
     query.exclude = [shooter]
     query.collision_mask = 3
+    query.collide_with_areas = true
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty():
         _impact(hit)
