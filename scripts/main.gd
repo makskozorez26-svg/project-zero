@@ -18,6 +18,7 @@ const WEAPONS = {
 }
 const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT", "OLD TOWN: MARKET"]
 const GAME_MODES = ["TEAM DEATHMATCH", "BOMB DEFUSAL"]
+const MODE_MAPS = [[0,2,3],[0,1,3]]
 const SIDES = ["CT / SPECIAL FORCES", "T / TERRORISTS"]
 const BOT_NICKS = ["Raven","Viper","Mako","Ghost","Kobra","Nomad","Stryke","Zero"]
 var credits = 500
@@ -69,6 +70,7 @@ var round_wins_ct = 0
 var round_wins_t = 0
 var tdm_time_remaining = 300.0
 var session_deaths = 0
+var bot_kills = 0
 var scoreboard_panel
 var scoreboard_label
 
@@ -243,7 +245,8 @@ func _show_main_menu():
     # Weapon purchases are made during the pre-round buy phase, not in the main menu.
     _add_menu_button("ЭКИПИРОВКА",_show_inventory)
     _add_menu_button("ПРОФИЛЬ",_show_profile)
-    _add_menu_button("СМЕНИТЬ КАРТУ",_cycle_map)
+    var available_maps: Array = MODE_MAPS[selected_mode]
+    _add_menu_button("КАРТА: %d / %d" % [available_maps.find(selected_map)+1,available_maps.size()],_cycle_map)
     _add_menu_button("РЕЖИМ: " + GAME_MODES[selected_mode],_cycle_mode)
     _add_menu_button("СТОРОНА: " + ("СПЕЦНАЗ" if selected_side == 0 else "ТЕРРОРИСТЫ"),_cycle_side)
     var center = Panel.new()
@@ -321,6 +324,9 @@ func _show_main_menu():
     menu_layer.add_child(footer)
 func _cycle_mode():
     selected_mode = (selected_mode + 1) % GAME_MODES.size()
+    var available_maps: Array = MODE_MAPS[selected_mode]
+    if not available_maps.has(selected_map):
+        selected_map = int(available_maps[0])
     _save()
     _show_main_menu()
 
@@ -330,7 +336,9 @@ func _cycle_side():
     _show_main_menu()
 
 func _cycle_map():
-    selected_map = (selected_map + 1) % MAPS.size()
+    var available_maps: Array = MODE_MAPS[selected_mode]
+    var current_index = available_maps.find(selected_map)
+    selected_map = int(available_maps[(current_index + 1) % available_maps.size()])
     _save()
     _show_main_menu()
 
@@ -538,6 +546,7 @@ func _start_game():
     session_kills = 0
     session_headshots = 0
     session_deaths = 0
+    bot_kills = 0
     round_number = 1
     round_wins_ct = 0
     round_wins_t = 0
@@ -964,6 +973,7 @@ func _refresh_kill_feed():
 
 func register_player_death(attacker_name):
     session_deaths += 1
+    bot_kills += 1
     var entry = "%s  ›  YOU" % str(attacker_name)
     kill_feed_entries.push_front(entry)
     while kill_feed_entries.size() > 5:
@@ -1270,7 +1280,7 @@ func _finish_tdm_match():
         return
     combat_active = false
     _stop_combat_entities()
-    if session_kills > session_deaths:
+    if session_kills > bot_kills:
         profile_stats.wins = int(profile_stats.get("wins",0)) + 1
     _save()
     if is_instance_valid(status_label):
@@ -1281,7 +1291,7 @@ func toggle_scoreboard(show_scoreboard):
     if is_instance_valid(scoreboard_panel):
         scoreboard_panel.visible = show_scoreboard
         if show_scoreboard and is_instance_valid(scoreboard_label):
-            scoreboard_label.text = "PROJECT ZERO  /  SCOREBOARD\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d\n\nTIME LEFT  %02d:%02d" % [session_kills,session_deaths,enemies_left,0,int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60]
+            scoreboard_label.text = "PROJECT ZERO  /  SCOREBOARD\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d\n\nTIME LEFT  %02d:%02d" % [session_kills,session_deaths,bot_kills,session_kills,int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60]
 
 func _build_hud():
     hud = CanvasLayer.new()
