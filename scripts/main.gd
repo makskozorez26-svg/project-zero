@@ -279,7 +279,6 @@ func _show_main_menu():
     nav_line.color = Color(0.78,0.34,0.18,0.9)
     rail.add_child(nav_line)
     _menu_action(rail,"▶   БОЕВОЙ ВЫХОД",Vector2(14,145),Vector2(196,48),_start_game,true)
-    _menu_action(rail,"ЭКИПИРОВКА",Vector2(14,205),Vector2(196,42),_show_inventory)
     _menu_action(rail,"ПРОФИЛЬ ОПЕРАТОРА",Vector2(14,257),Vector2(196,42),_show_profile)
     _menu_label(rail,"СИСТЕМА",Vector2(18,323),Vector2(180,22),12,Color(0.94,0.66,0.35))
     _menu_label(rail,"●  СЕРВЕР ДОСТУПЕН\n●  АНТИЧИТ АКТИВЕН\n●  СОХРАНЕНИЕ ВКЛЮЧЕНО",Vector2(18,352),Vector2(190,72),12,Color(0.58,0.76,0.80))
@@ -682,6 +681,8 @@ func _begin_combat_round():
     buy_layer = null
     combat_active = true
     if is_instance_valid(player):
+        # Every round starts with the equipped primary weapon, never the sidearm.
+        player._switch_weapon("primary")
         player.set_physics_process(true)
     for hostile in get_tree().get_nodes_in_group("hostile_units"):
         if is_instance_valid(hostile):
@@ -1063,6 +1064,8 @@ func _reset_bomb_round():
     player.health = 100
     player.velocity = Vector3.ZERO
     player.global_position = Vector3(0,1.0,25) if player_side == "CT" else Vector3(0,1.0,-25)
+    # Keep the purchased primary equipped between rounds.
+    player._switch_weapon("primary")
     player.set_physics_process(false)
     _spawn_enemies()
     set_process(true)
@@ -1160,7 +1163,7 @@ func _update_bomb_mode(delta):
     if selected_mode != 1 or bomb_result or not combat_active:
         return
     bomb_phase_timer += delta
-    if not bomb_planted and player_side == "CT" and bomb_phase_timer >= 28.0:
+    if not bomb_planted and player_side == "CT" and enemies_left > 0 and bomb_phase_timer >= 28.0:
         bomb_planted = true
         bomb_position = bomb_site_b
         bomb_timer = 40.0
@@ -1224,7 +1227,10 @@ func enemy_down(headshot = false):
     if selected_mode == 0 and combat_active:
         get_tree().create_timer(1.8).timeout.connect(_respawn_tdm_enemy)
     elif enemies_left <= 0 and selected_mode == 1:
-        _finish_bomb_round(player_side == "T")
+        # A planted bomb remains the objective: CT must complete the defuse even
+        # after eliminating every attacker. Elimination only ends an unplanted round.
+        if not (player_side == "CT" and bomb_planted):
+            _finish_bomb_round(player_side == "T")
 
 func _respawn_tdm_enemy():
     if not combat_active or selected_mode != 0:
