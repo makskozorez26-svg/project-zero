@@ -318,6 +318,9 @@ func _physics_process(delta):
     if is_instance_valid(weapon_model):
         var target_weapon_pos = Vector3(0.0,-0.23,-0.42) if is_aiming else Vector3(0.31,-0.28,-0.58)
         weapon_model.position = weapon_model.position.lerp(target_weapon_pos,clampf(delta*10.0,0.0,1.0))
+        # The 3D optic body was covering the center of the sight picture.
+        # Hide the first-person weapon only while scoped; the world stays fully visible.
+        weapon_model.visible = not (is_aiming and str(weapon_data.get("kind","")) == "sniper")
     if is_instance_valid(scope_overlay):
         scope_overlay.visible = is_aiming and str(weapon_data.get("kind","")) == "sniper"
     fire_timer = maxf(0.0,fire_timer-delta)
@@ -603,15 +606,16 @@ func _make_mobile_ui():
     scope_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     scope_overlay.visible = false
+    scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
     mobile_ui.add_child(scope_overlay)
     var scope_h = ColorRect.new()
-    scope_h.color = Color(0.02,0.025,0.03,0.58)
+    scope_h.color = Color(0.02,0.025,0.03,0.78)
     scope_h.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     scope_h.position = Vector2(-85,-1)
     scope_h.size = Vector2(170,2)
     scope_overlay.add_child(scope_h)
     var scope_v = ColorRect.new()
-    scope_v.color = Color(0.02,0.025,0.03,0.58)
+    scope_v.color = Color(0.02,0.025,0.03,0.78)
     scope_v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     scope_v.position = Vector2(-1,-85)
     scope_v.size = Vector2(2,170)
