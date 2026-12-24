@@ -226,8 +226,8 @@ func _input(event):
             _switch_weapon("pistol")
         elif event.keycode == KEY_3 or event.keycode == KEY_Q:
             _switch_weapon("knife")
-    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-        aim_pressed = event.pressed
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+        _toggle_aim()
     elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         yaw -= event.relative.x * 0.0022
         pitch = clampf(pitch - event.relative.y * 0.0022,-1.35,1.35)
@@ -295,17 +295,24 @@ func _set_touch_action(action,pressed):
         "sprint":
             speed = 7.6 if pressed else 5.2
         "aim":
-            aim_pressed = pressed
+            if pressed:
+                _toggle_aim()
         "interact":
             interact_pressed = pressed
 
+
+func _toggle_aim():
+    var sniper_class = str(weapon_data.get("kind","")) in ["sniper","dmr"]
+    if sniper_class:
+        aim_pressed = not aim_pressed
+        is_aiming = aim_pressed
 
 func _physics_process(delta):
     rotation.y = yaw
     recoil_pitch = move_toward(recoil_pitch,0.0,recoil_return_speed * delta)
     camera.rotation.x = clampf(pitch + recoil_pitch,-1.35,1.35)
     var sniper_class = str(weapon_data.get("kind","")) == "sniper" or str(weapon_data.get("kind","")) == "dmr"
-    is_aiming = sniper_class and (aim_pressed or Input.is_action_pressed("aim"))
+    is_aiming = sniper_class and aim_pressed
     var target_fov = 24.0 if str(weapon_data.get("kind","")) == "sniper" else 38.0
     camera.fov = lerpf(camera.fov,target_fov if is_aiming else 78.0,clampf(delta*12.0,0.0,1.0))
     if is_instance_valid(weapon_model):
@@ -598,13 +605,13 @@ func _make_mobile_ui():
     scope_overlay.visible = false
     mobile_ui.add_child(scope_overlay)
     var scope_h = ColorRect.new()
-    scope_h.color = Color(0.02,0.025,0.03,0.9)
+    scope_h.color = Color(0.02,0.025,0.03,0.58)
     scope_h.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     scope_h.position = Vector2(-85,-1)
     scope_h.size = Vector2(170,2)
     scope_overlay.add_child(scope_h)
     var scope_v = ColorRect.new()
-    scope_v.color = Color(0.02,0.025,0.03,0.9)
+    scope_v.color = Color(0.02,0.025,0.03,0.58)
     scope_v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     scope_v.position = Vector2(-1,-85)
     scope_v.size = Vector2(2,170)
