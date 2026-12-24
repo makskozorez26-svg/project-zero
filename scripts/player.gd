@@ -21,6 +21,7 @@ var weapon_data = {}
 var weapon_name = "AR-4"
 var weapon_model
 var mobile_ui
+var mobile_layer
 var health_flash = 0.0
 var jump_requested = false
 var recoil_pitch = 0.0
