@@ -587,8 +587,13 @@ func take_enemy_damage(amount,attacker_name = "BOT"):
             set_physics_process(false)
             world._finish_bomb_round(world.player_side == "CT")
         else:
+            # TDM respawn must clear every movement component before teleporting.
+            # Otherwise a jump/fall impulse from the death frame carries into the spawn.
+            velocity = Vector3.ZERO
+            jump_requested = false
             health = 100
-            global_position = Vector3(0,1,25) if world.player_side == "CT" else Vector3(0,1,-25)
+            global_position = Vector3(0,1.0,25) if world.player_side == "CT" else Vector3(0,1.0,-25)
+            set_physics_process(true)
     if is_instance_valid(world):
         world.update_hud()
 
