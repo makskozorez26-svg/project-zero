@@ -94,12 +94,12 @@ jobs:
           echo "=== Godot editor settings ==="
           cat "$HOME/.config/godot/editor_settings-4.tres"
           echo "=== Godot editor project scan ==="
-          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-editor-scan.log
+          timeout 180s godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-editor-scan.log
           echo "=== Runtime gameplay smoke test ==="
-          godot --headless --path . --script res://tests/runtime_smoke.gd 2>&1 | tee /tmp/godot-runtime-smoke.log
+          timeout 90s godot --headless --path . --script res://tests/runtime_smoke.gd 2>&1 | tee /tmp/godot-runtime-smoke.log
           echo "=== Android export ==="
           mkdir -p build
-          godot --headless --path . --verbose --export-debug "Android" build/PROJECT_ZERO-debug.apk 2>&1 | tee /tmp/godot-export.log
+          timeout 240s godot --headless --path . --verbose --export-debug "Android" build/PROJECT_ZERO-debug.apk 2>&1 | tee /tmp/godot-export.log
           test -s build/PROJECT_ZERO-debug.apk
 
       - name: Build artifact metadata
