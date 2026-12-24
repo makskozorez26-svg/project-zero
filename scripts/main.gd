@@ -839,6 +839,13 @@ func _refresh_kill_feed():
     if is_instance_valid(kill_feed_label):
         kill_feed_label.text = "\n".join(kill_feed_entries)
 
+func register_player_death(attacker_name):
+    var entry = "%s  ›  YOU" % str(attacker_name)
+    kill_feed_entries.push_front(entry)
+    while kill_feed_entries.size() > 5:
+        kill_feed_entries.pop_back()
+    _refresh_kill_feed()
+
 func _finish_bomb_round(attacker_won):
     if bomb_result:
         return
