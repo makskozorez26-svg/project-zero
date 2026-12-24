@@ -931,7 +931,12 @@ func _update_bomb_mode(delta):
             bomb_hold_progress = 0.0
     if is_instance_valid(bomb_status_label):
         if bomb_planted:
-            bomb_status_label.text = ("BOMB %04.1f s  /  DEFUSING %0.1f/4.0" % [bomb_timer,bomb_hold_progress]) if player_side == "CT" and bomb_hold_progress > 0.0 else ("BOMB %04.1f s  /  HOLD E TO DEFUSE" % bomb_timer if player_side == "CT" else "BOMB %04.1f s  /  DEFEND SITE" % bomb_timer)
+            if player_side == "CT" and bomb_hold_progress > 0.0:
+                bomb_status_label.text = "BOMB %04.1f s  /  DEFUSING %0.1f/4.0" % [bomb_timer,bomb_hold_progress]
+            elif player_side == "CT":
+                bomb_status_label.text = "BOMB %04.1f s  /  HOLD E TO DEFUSE" % bomb_timer
+            else:
+                bomb_status_label.text = "BOMB %04.1f s  /  DEFEND SITE" % bomb_timer
         elif player_side == "T":
             bomb_status_label.text = "HOLD E AT SITE A/B TO PLANT  (%0.1f/3.0)" % bomb_hold_progress
         else:
