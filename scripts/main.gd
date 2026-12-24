@@ -91,6 +91,18 @@ func _make_menu_base(subtitle):
     bg.color = Color(0.018, 0.027, 0.038, 1)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_layer.add_child(bg)
+    var hero_art = TextureRect.new()
+    hero_art.name = "MenuHeroArtwork"
+    hero_art.texture = load("res://assets/menu/project_zero_menu_bg.jpg")
+    hero_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hero_art.stretch_mode = TextureRect.STRETCH_SCALE
+    hero_art.modulate = Color(0.72, 0.79, 0.83, 0.88)
+    menu_layer.add_child(hero_art)
+    var cinematic_shade = ColorRect.new()
+    cinematic_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cinematic_shade.color = Color(0.008, 0.018, 0.026, 0.46)
+    menu_layer.add_child(cinematic_shade)
     var stripe = ColorRect.new()
     stripe.color = Color(0.86, 0.25, 0.13)
     stripe.size = Vector2(7, 720)
