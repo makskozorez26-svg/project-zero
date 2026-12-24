@@ -215,7 +215,10 @@ func _weapon_cylinder(pos,radius,height,mat):
     weapon_model.add_child(mesh)
 
 func _input(event):
-    if event is InputEventKey and event.pressed and not event.echo:
+    if event is InputEventKey and event.keycode == KEY_TAB:
+        if is_instance_valid(world):
+            world.toggle_scoreboard(event.pressed)
+    elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_1:
             _switch_weapon("primary")
         elif event.keycode == KEY_2:
