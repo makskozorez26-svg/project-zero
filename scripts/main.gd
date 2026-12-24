@@ -28,6 +28,7 @@ var ammo_label
 var health_bar
 var health_text
 var enemies_left = 0
+var combat_active = false
 var world_root
 var shop_detail
 var hitmarker
@@ -178,44 +179,103 @@ func _add_menu_button(label_text, callback):
     return b
 
 func _show_main_menu():
-    _make_menu_base("TACTICAL FPS  /  FIELD OPERATIONS")
-    _add_menu_button("DEPLOY  /  НАЧАТЬ ОПЕРАЦИЮ", _start_game)
-    _add_menu_button("АРСЕНАЛ  /  МАГАЗИН", _show_shop)
-    _add_menu_button("ЛОКАЦИЯ: " + MAPS[selected_map], _cycle_map)
-    _add_menu_button("ПРОФИЛЬ И СТАТИСТИКА", _show_profile)
-    _add_menu_button("ИНВЕНТАРЬ / ЭКИПИРОВКА", _show_inventory)
-    var showcase = Panel.new()
-    showcase.position = Vector2(665,205)
-    showcase.size = Vector2(505,390)
-    showcase.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.06,0.94),Color(0.34,0.48,0.54,0.9)))
-    menu_layer.add_child(showcase)
+    _make_menu_base("ОПЕРАТИВНЫЙ ЦЕНТР  /  СЕТЬ АКТИВНА")
+    # Left navigation rail
+    var nav = Panel.new()
+    nav.position = Vector2(48,190)
+    nav.size = Vector2(270,455)
+    nav.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.96),Color(0.34,0.45,0.50,0.9)))
+    menu_layer.add_child(nav)
+    var nav_title = Label.new()
+    nav_title.text = "ГЛАВНОЕ МЕНЮ"
+    nav_title.position = Vector2(22,18)
+    nav_title.add_theme_font_size_override("font_size",18)
+    nav_title.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
+    nav.add_child(nav_title)
+    var nav_items = VBoxContainer.new()
+    nav_items.position = Vector2(18,65)
+    nav_items.size = Vector2(234,360)
+    nav_items.add_theme_constant_override("separation",10)
+    nav.add_child(nav_items)
+    menu_root = nav_items
+    _add_menu_button("▶   ИГРАТЬ",_start_game)
+    _add_menu_button("АРСЕНАЛ",_show_shop)
+    _add_menu_button("ЭКИПИРОВКА",_show_inventory)
+    _add_menu_button("ПРОФИЛЬ",_show_profile)
+    _add_menu_button("СМЕНИТЬ КАРТУ",_cycle_map)
+    var center = Panel.new()
+    center.position = Vector2(345,190)
+    center.size = Vector2(570,455)
+    center.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.06,0.94),Color(0.36,0.48,0.54,0.9)))
+    menu_layer.add_child(center)
+    var operation = Label.new()
+    operation.text = "ТЕКУЩАЯ ОПЕРАЦИЯ"
+    operation.position = Vector2(28,20)
+    operation.add_theme_font_size_override("font_size",17)
+    operation.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
+    center.add_child(operation)
+    var map_name = Label.new()
+    map_name.text = MAPS[selected_map]
+    map_name.position = Vector2(28,56)
+    map_name.size = Vector2(510,54)
+    map_name.add_theme_font_size_override("font_size",34)
+    map_name.add_theme_color_override("font_color",Color(0.94,0.97,0.99))
+    center.add_child(map_name)
+    var map_desc = Label.new()
+    map_desc.text = ["ПОРТОВАЯ ЗОНА  •  СРЕДНЯЯ ДИСТАНЦИЯ","УКРЕПЛЁННЫЙ ОБЪЕКТ  •  БЛИЖНИЙ БОЙ","ГОРОДСКОЙ СЕКТОР  •  НОЧНАЯ ОПЕРАЦИЯ"][selected_map]
+    map_desc.position = Vector2(30,112)
+    map_desc.size = Vector2(510,30)
+    map_desc.add_theme_font_size_override("font_size",14)
+    map_desc.add_theme_color_override("font_color",Color(0.66,0.79,0.84))
+    center.add_child(map_desc)
+    var divider = ColorRect.new()
+    divider.position = Vector2(28,157)
+    divider.size = Vector2(510,2)
+    divider.color = Color(0.78,0.35,0.19,0.8)
+    center.add_child(divider)
     var weapon_art = Control.new()
-    weapon_art.position = Vector2(690,270)
-    weapon_art.size = Vector2(450,180)
+    weapon_art.position = Vector2(40,175)
+    weapon_art.size = Vector2(480,180)
     weapon_art.set_script(preload("res://scripts/weapon_icon.gd"))
     weapon_art.set("weapon_kind",str(WEAPONS[selected_weapon].kind))
-    showcase.add_child(weapon_art)
+    center.add_child(weapon_art)
     var weapon_title = Label.new()
-    weapon_title.text = "EQUIPPED  /  %s" % WEAPONS[selected_weapon].name.to_upper()
-    weapon_title.position = Vector2(28,24)
-    weapon_title.size = Vector2(440,36)
-    weapon_title.add_theme_font_size_override("font_size",20)
+    weapon_title.text = "АКТИВНОЕ ОРУЖИЕ  /  %s" % WEAPONS[selected_weapon].name.to_upper()
+    weapon_title.position = Vector2(28,365)
+    weapon_title.size = Vector2(500,32)
+    weapon_title.add_theme_font_size_override("font_size",18)
     weapon_title.add_theme_color_override("font_color",Color(0.95,0.78,0.43))
-    showcase.add_child(weapon_title)
-    var desc = Label.new()
-    desc.text = "FIELD DEPLOYMENT\n\nЗачисти сектор и получи 100 CR за каждого противника.\n\nHEADSHOT  /  CRITICAL DAMAGE"
-    desc.position = Vector2(28,245)
-    desc.size = Vector2(440,115)
-    desc.add_theme_font_size_override("font_size",17)
-    desc.add_theme_color_override("font_color",Color(0.68,0.79,0.84))
-    showcase.add_child(desc)
-    var version = Label.new()
-    version.text = "FIELD TEST BUILD 0.3  •  MULTI-TOUCH COMBAT"
-    version.position = Vector2(72, 675)
-    version.add_theme_font_size_override("font_size", 12)
-    version.add_theme_color_override("font_color", Color(0.35, 0.44, 0.5))
-    menu_layer.add_child(version)
-
+    center.add_child(weapon_title)
+    var weapon_stats = Label.new()
+    weapon_stats.text = "УРОН %d     МАГАЗИН %d     ЗАПАС %d" % [WEAPONS[selected_weapon].damage,WEAPONS[selected_weapon].mag,WEAPONS[selected_weapon].reserve]
+    weapon_stats.position = Vector2(30,405)
+    weapon_stats.add_theme_font_size_override("font_size",15)
+    weapon_stats.add_theme_color_override("font_color",Color(0.68,0.80,0.85))
+    center.add_child(weapon_stats)
+    var side = Panel.new()
+    side.position = Vector2(940,190)
+    side.size = Vector2(275,455)
+    side.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.96),Color(0.34,0.45,0.50,0.9)))
+    menu_layer.add_child(side)
+    var status = Label.new()
+    status.text = "БОЕВАЯ СВОДКА"
+    status.position = Vector2(22,20)
+    status.add_theme_font_size_override("font_size",18)
+    status.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
+    side.add_child(status)
+    var stats = Label.new()
+    stats.text = "ОПЕРАТОР\nROOKIE\n\nУРОВЕНЬ     %02d\nУБИЙСТВА    %d\nХЕДШОТЫ     %d\nПОБЕДЫ      %d\n\nКРЕДИТЫ\n%d CR\n\nСТАТУС СЕРВЕРА\n●  ГОТОВ К БОЮ" % [1+int(profile_stats.get("kills",0)/25),int(profile_stats.get("kills",0)),int(profile_stats.get("headshots",0)),int(profile_stats.get("wins",0)),credits]
+    stats.position = Vector2(22,75)
+    stats.size = Vector2(235,300)
+    stats.add_theme_font_size_override("font_size",17)
+    stats.add_theme_color_override("font_color",Color(0.76,0.86,0.90))
+    side.add_child(stats)
+    var footer = Label.new()
+    footer.text = "PROJECT ZERO   •   TACTICAL FPS   •   BUILD 0.4"
+    footer.position = Vector2(50,665)
+    footer.add_theme_font_size_override("font_size",12)
+    footer.add_theme_color_override("font_color",Color(0.55,0.66,0.71))
+    menu_layer.add_child(footer)
 func _cycle_map():
     selected_map = (selected_map + 1) % MAPS.size()
     _save()
@@ -377,6 +437,7 @@ func _choose_weapon(id):
     _show_shop()
 
 func _start_game():
+    combat_active = true
     if is_instance_valid(menu_layer):
         menu_layer.visible = false
     profile_stats.matches = int(profile_stats.get("matches",0)) + 1
@@ -476,30 +537,30 @@ func _build_level():
     env.sky = Sky.new()
     var sky_mat = ProceduralSkyMaterial.new()
     if selected_map == 2:
-        sky_mat.sky_top_color = Color(0.012, 0.025, 0.09)
-        sky_mat.sky_horizon_color = Color(0.18, 0.055, 0.09)
-        sky_mat.ground_bottom_color = Color(0.015, 0.018, 0.03)
-        sky_mat.ground_horizon_color = Color(0.07, 0.035, 0.06)
+        sky_mat.sky_top_color = Color(0.055, 0.095, 0.17)
+        sky_mat.sky_horizon_color = Color(0.34, 0.17, 0.20)
+        sky_mat.ground_bottom_color = Color(0.045, 0.055, 0.075)
+        sky_mat.ground_horizon_color = Color(0.16, 0.10, 0.13)
     else:
         sky_mat.sky_top_color = Color(0.09, 0.16, 0.23)
         sky_mat.sky_horizon_color = Color(0.38, 0.42, 0.42)
     env.sky.sky_material = sky_mat
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.42, 0.48, 0.55) if selected_map != 2 else Color(0.22, 0.25, 0.48)
-    env.ambient_light_energy = 0.65
+    env.ambient_light_energy = 0.92 if selected_map != 2 else 1.15
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.fog_enabled = true
-    env.fog_light_color = Color(0.34, 0.39, 0.42) if selected_map != 2 else Color(0.075, 0.045, 0.10)
-    env.fog_density = 0.008 if selected_map != 2 else 0.018
+    env.fog_light_color = Color(0.34, 0.39, 0.42) if selected_map != 2 else Color(0.16, 0.12, 0.17)
+    env.fog_density = 0.008 if selected_map != 2 else 0.009
     env_node.environment = env
     world_root.add_child(env_node)
     var sun = DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -28, 0)
-    sun.light_energy = 1.15 if selected_map != 2 else 0.18
-    sun.light_color = Color(0.82, 0.88, 1.0) if selected_map != 2 else Color(0.38, 0.42, 1.0)
+    sun.light_energy = 1.15 if selected_map != 2 else 0.72
+    sun.light_color = Color(0.82, 0.88, 1.0) if selected_map != 2 else Color(0.62, 0.68, 0.92)
     sun.shadow_enabled = true
     world_root.add_child(sun)
-    var ground = Color(0.17,0.20,0.21) if selected_map == 0 else (Color(0.13,0.15,0.15) if selected_map == 1 else Color(0.045,0.052,0.075))
+    var ground = Color(0.17,0.20,0.21) if selected_map == 0 else (Color(0.13,0.15,0.15) if selected_map == 1 else Color(0.105,0.12,0.16))
     _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(46,0.6,46), ground, true, 0.96)
     for side in [-1, 1]:
         _box("Perimeter wall", Vector3(side * 23,2,0), Vector3(0.6,4,46), Color(0.11,0.14,0.16), true)
@@ -617,6 +678,7 @@ func enemy_down(headshot = false):
     if is_instance_valid(status_label):
         status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
     if enemies_left <= 0:
+        combat_active = false
         _stop_combat_entities()
         status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
         profile_stats.wins = int(profile_stats.get("wins",0)) + 1
@@ -624,15 +686,16 @@ func enemy_down(headshot = false):
         _show_complete_button()
 
 func _stop_combat_entities():
+    combat_active = false
     for hostile in get_tree().get_nodes_in_group("hostile_units"):
         if is_instance_valid(hostile) and hostile.has_method("stop_combat"):
             hostile.stop_combat()
     for transient in get_tree().get_nodes_in_group("combat_transients"):
         if is_instance_valid(transient):
-            transient.queue_free()
+            transient.free()
     for projectile in get_tree().get_nodes_in_group("combat_projectiles"):
         if is_instance_valid(projectile):
-            projectile.queue_free()
+            projectile.free()
 
 func _show_complete_button():
     var complete = Button.new()
@@ -644,6 +707,8 @@ func _show_complete_button():
     hud.add_child(complete)
 
 func show_hit_feedback(headshot, killed):
+    if not combat_active:
+        return
     if not is_instance_valid(hitmarker):
         return
     hitmarker.text = "HEADSHOT!" if headshot else "×"
