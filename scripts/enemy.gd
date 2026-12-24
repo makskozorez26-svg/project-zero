@@ -42,29 +42,56 @@ func _part(parent,mesh_resource,pos,scale,material):
 func _build_model():
     model_root = Node3D.new()
     add_child(model_root)
-    var uniforms = [Color(0.12,0.17,0.19),Color(0.18,0.15,0.12),Color(0.10,0.14,0.12)]
-    var armor_colors = [Color(0.20,0.25,0.26),Color(0.27,0.21,0.16),Color(0.15,0.22,0.18)]
+    var uniforms = [Color(0.105,0.16,0.19),Color(0.20,0.14,0.10),Color(0.09,0.15,0.12)]
+    var armor_colors = [Color(0.22,0.28,0.30),Color(0.30,0.23,0.16),Color(0.16,0.24,0.19)]
     var uniform = _material(uniforms[enemy_variant])
-    var armor = _material(armor_colors[enemy_variant],0.25)
+    var armor = _material(armor_colors[enemy_variant],0.32)
     var skin = _material(Color(0.42,0.30,0.23))
-    var dark = _material(Color(0.045,0.055,0.06),0.35)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.02,0),Vector3(0.62,0.72,0.34),armor)
-    _part(model_root,SphereMesh.new(),Vector3(0,0.58,0),Vector3(0.27,0.30,0.27),skin)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.68,-0.09),Vector3(0.38,0.15,0.34),uniform)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.34,-0.19),Vector3(0.34,0.18,0.08),dark)
+    var dark = _material(Color(0.035,0.045,0.052),0.42)
+    var fabric = _material(Color(0.12,0.14,0.14))
+    var metal = _material(Color(0.30,0.34,0.35),0.78)
+    var accent = _material(Color(0.72,0.48,0.16),0.35)
+    _part(model_root,CapsuleMesh.new(),Vector3(0,0.02,0),Vector3(0.36,0.43,0.22),uniform)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.06,-0.055),Vector3(0.52,0.49,0.24),armor)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.18,-0.19),Vector3(0.43,0.20,0.055),fabric)
+    _part(model_root,BoxMesh.new(),Vector3(0,-0.19,-0.19),Vector3(0.43,0.12,0.06),dark)
+    for i in range(3):
+        var x = -0.145 + float(i) * 0.145
+        _part(model_root,BoxMesh.new(),Vector3(x,-0.005,-0.225),Vector3(0.105,0.19,0.075),fabric)
+        _part(model_root,BoxMesh.new(),Vector3(x,-0.015,-0.267),Vector3(0.075,0.10,0.012),armor)
     for side in [-1.0,1.0]:
-        var arm = _part(model_root,CapsuleMesh.new(),Vector3(side*0.36,0.04,-0.04),Vector3(0.15,0.42,0.15),uniform)
-        arm.rotation.z = side * -0.20
-        _part(model_root,CapsuleMesh.new(),Vector3(side*0.17,-0.52,0.02),Vector3(0.18,0.48,0.18),dark)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.81,-0.04),Vector3(0.22,0.12,0.36),dark)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.02,-0.23),Vector3(0.19,0.20,0.08),armor)
+        var shoulder = _part(model_root,SphereMesh.new(),Vector3(side*0.34,0.20,-0.025),Vector3(0.22,0.18,0.22),armor)
+        shoulder.rotation.z = side * -0.16
+        var arm = _part(model_root,CapsuleMesh.new(),Vector3(side*0.39,-0.015,-0.10),Vector3(0.13,0.34,0.13),uniform)
+        arm.rotation.z = side * -0.18
+        _part(model_root,BoxMesh.new(),Vector3(side*0.40,-0.20,-0.17),Vector3(0.14,0.16,0.15),armor)
+        _part(model_root,CapsuleMesh.new(),Vector3(side*0.17,-0.49,0.015),Vector3(0.17,0.43,0.17),uniform)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.66,-0.035),Vector3(0.21,0.16,0.23),armor)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.82,-0.10),Vector3(0.23,0.12,0.36),dark)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.42,-0.13),Vector3(0.12,0.12,0.07),dark)
+    _part(model_root,CylinderMesh.new(),Vector3(0,0.42,0),Vector3(0.13,0.12,0.13),skin)
+    _part(model_root,SphereMesh.new(),Vector3(0,0.62,0),Vector3(0.25,0.29,0.23),skin)
+    _part(model_root,SphereMesh.new(),Vector3(0,0.77,0.015),Vector3(0.30,0.20,0.28),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.67,-0.19),Vector3(0.25,0.10,0.055),fabric)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.53,-0.17),Vector3(0.23,0.12,0.09),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.86,0.02),Vector3(0.34,0.045,0.29),armor)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.78,-0.16),Vector3(0.23,0.035,0.05),accent)
+    _part(model_root,BoxMesh.new(),Vector3(0,-0.25,-0.02),Vector3(0.55,0.08,0.34),dark)
+    _part(model_root,BoxMesh.new(),Vector3(-0.31,-0.10,-0.02),Vector3(0.12,0.22,0.13),fabric)
+    _part(model_root,BoxMesh.new(),Vector3(0.31,-0.10,-0.02),Vector3(0.12,0.22,0.13),fabric)
     weapon_root = Node3D.new()
-    weapon_root.position = Vector3(0.22,-0.08,-0.35)
+    weapon_root.position = Vector3(0.27,-0.04,-0.34)
     model_root.add_child(weapon_root)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0,0),Vector3(0.11,0.12,0.38),dark)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0,-0.30),Vector3(0.055,0.055,0.48),_material(Color(0.28,0.31,0.32),0.65))
-    _part(weapon_root,BoxMesh.new(),Vector3(0,-0.12,0.08),Vector3(0.08,0.20,0.12),uniform)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0.12,-0.06),Vector3(0.07,0.04,0.20),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,0.03),Vector3(0.12,0.13,0.34),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,-0.25),Vector3(0.085,0.10,0.34),metal)
+    var barrel = _part(weapon_root,CylinderMesh.new(),Vector3(0,0,-0.53),Vector3(0.035,0.035,0.32),metal)
+    barrel.rotation.x = PI/2.0
+    _part(weapon_root,BoxMesh.new(),Vector3(0,-0.16,-0.01),Vector3(0.085,0.25,0.13),fabric)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.14,-0.12),Vector3(0.07,0.075,0.20),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.02,0.28),Vector3(0.09,0.12,0.22),uniform)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.13,-0.48),Vector3(0.10,0.035,0.08),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.10,0.03),Vector3(0.07,0.045,0.28),metal)
+
 
 func _build_head_hitbox():
     head_area = Area3D.new()
@@ -87,39 +114,57 @@ func _physics_process(delta):
     var to_player = target.global_position - global_position
     var distance = to_player.length()
     var flat_direction = Vector3(to_player.x,0,to_player.z)
-    if distance > 10.0:
-        var direction = flat_direction.normalized()
-        velocity.x = direction.x * speed
-        velocity.z = direction.z * speed
+    if distance <= 18.0:
         look_at(Vector3(target.global_position.x,global_position.y,target.global_position.z),Vector3.UP)
-    else:
+    if distance > 18.0:
         velocity.x = move_toward(velocity.x,0.0,speed*2.0)
         velocity.z = move_toward(velocity.z,0.0,speed*2.0)
-        look_at(Vector3(target.global_position.x,global_position.y,target.global_position.z),Vector3.UP)
-        if attack_cooldown <= 0.0:
+    else:
+        var visible = _has_line_of_sight(global_position + Vector3(0,0.55,0),target.global_position + Vector3(0,0.28,0))
+        if distance > 8.5 or not visible:
+            var direction = flat_direction.normalized()
+            velocity.x = direction.x * speed
+            velocity.z = direction.z * speed
+        else:
+            velocity.x = move_toward(velocity.x,0.0,speed*2.5)
+            velocity.z = move_toward(velocity.z,0.0,speed*2.5)
+        if distance <= 12.0 and visible and attack_cooldown <= 0.0:
             _fire_at_player()
-            attack_cooldown = randf_range(1.0,1.6)
+            attack_cooldown = randf_range(1.25,1.85)
     if not is_on_floor():
         velocity.y -= 20.0 * delta
     else:
         velocity.y = -0.1
     move_and_slide()
 
-func _fire_at_player():
+func _has_line_of_sight(origin,destination):
     if not is_instance_valid(target):
-        return
-    var origin = global_position + Vector3(0,0.45,0) + (-global_transform.basis.z * 0.55)
-    var destination = target.global_position + Vector3(0,0.4,0)
-    var direction = (destination-origin).normalized()
-    var spread = randf_range(-0.035,0.035)
-    direction += global_transform.basis.x * spread
-    var query = PhysicsRayQueryParameters3D.create(origin,origin+direction.normalized()*24.0)
+        return false
+    var query = PhysicsRayQueryParameters3D.create(origin,destination)
     query.exclude = [self]
     query.collision_mask = 1
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
-    _draw_tracer(origin,origin+direction.normalized()*minf(24.0,origin.distance_to(destination)))
+    return not hit.is_empty() and hit.collider == target
+
+func _fire_at_player():
+    if not is_instance_valid(target):
+        return
+    var origin = global_position + Vector3(0,0.55,0) + (-global_transform.basis.z * 0.55)
+    var destination = target.global_position + Vector3(0,0.28,0)
+    var distance = origin.distance_to(destination)
+    if distance > 12.0 or not _has_line_of_sight(origin,destination):
+        return
+    var direction = (destination-origin).normalized()
+    direction += global_transform.basis.x * randf_range(-0.025,0.025)
+    direction = direction.normalized()
+    var query = PhysicsRayQueryParameters3D.create(origin,origin+direction*(distance+0.2))
+    query.exclude = [self]
+    query.collision_mask = 1
+    var hit = get_world_3d().direct_space_state.intersect_ray(query)
+    _draw_tracer(origin,origin+direction*distance)
     if not hit.is_empty() and hit.collider == target:
         target.take_enemy_damage(7)
+
 
 func _draw_tracer(start_pos,end_pos):
     var mesh = ImmediateMesh.new()
