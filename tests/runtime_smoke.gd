@@ -67,12 +67,16 @@ func _run_smoke_test() -> void:
     if not sniper_player.aim_button.visible:
         _fail("sniper aim button is not visible")
         return
+    if str(sniper_player.weapon_data.get("kind","")) != "sniper":
+        _fail("selected sniper weapon data was not applied")
+        return
     sniper_player.aim_pressed = true
-    await physics_frame
-    if not sniper_player.is_aiming:
-        _fail("sniper ADS did not activate")
+    sniper_player._physics_process(0.016)
+    if not sniper_player.is_aiming or not sniper_player.scope_overlay.visible:
+        _fail("sniper ADS did not activate or scope overlay stayed hidden")
         return
     sniper_player.aim_pressed = false
+    sniper_player._physics_process(0.016)
 
     sniper_player.global_position = game.bomb_site_a + Vector3(0,0.5,0)
     sniper_player.interact_pressed = true
