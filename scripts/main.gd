@@ -923,7 +923,7 @@ func _update_bomb_mode(delta):
             bomb_hold_progress = 0.0
     if is_instance_valid(bomb_status_label):
         if bomb_planted:
-            bomb_status_label.text = "BOMB %04.1f s  /  HOLD E TO DEFUSE" % bomb_timer if player_side == "CT" else "BOMB %04.1f s  /  DEFEND SITE" % bomb_timer
+            bomb_status_label.text = ("BOMB %04.1f s  /  DEFUSING %0.1f/4.0" % [bomb_timer,bomb_hold_progress]) if player_side == "CT" and bomb_hold_progress > 0.0 else ("BOMB %04.1f s  /  HOLD E TO DEFUSE" % bomb_timer if player_side == "CT" else "BOMB %04.1f s  /  DEFEND SITE" % bomb_timer)
         elif player_side == "T":
             bomb_status_label.text = "HOLD E AT SITE A/B TO PLANT  (%0.1f/3.0)" % bomb_hold_progress
         else:
@@ -939,7 +939,7 @@ func enemy_down(headshot = false):
         session_headshots += 1
     _save()
     if is_instance_valid(status_label):
-        status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
+        status_label.text = "%s  /  OPERATION 0%d   /   HOSTILES %02d" % [player_side, selected_map + 1, enemies_left]
     if enemies_left <= 0 and selected_mode == 0:
         combat_active = false
         _stop_combat_entities()
@@ -1003,7 +1003,7 @@ func _build_hud():
     panel.add_theme_stylebox_override("panel", _panel_style(Color(0.015,0.025,0.035,0.86), Color(0.24,0.35,0.4,0.9)))
     hud.add_child(panel)
     status_label = Label.new()
-    status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
+    status_label.text = "%s  /  OPERATION 0%d   /   HOSTILES %02d" % [player_side, selected_map + 1, enemies_left]
     status_label.position = Vector2(36,28)
     status_label.add_theme_font_size_override("font_size", 16)
     status_label.add_theme_color_override("font_color", Color(0.75,0.9,0.95))
