@@ -248,7 +248,7 @@ func _unhandled_input(_event):
 func _touch_button_at(pos):
     for pair in [[fire_button,"fire"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"],[use_button,"interact"]]:
         var control = pair[0]
-        if is_instance_valid(control) and control.get_global_rect().has_point(pos):
+        if is_instance_valid(control) and control.visible and control.get_global_rect().has_point(pos):
             return pair[1]
     return ""
 
@@ -469,7 +469,7 @@ func take_enemy_damage(amount):
     health = maxi(0,health-amount)
     if health <= 0:
         health = 100
-        global_position = Vector3(0,1,16)
+        global_position = Vector3(0,1,25) if world.player_side == "CT" else Vector3(0,1,-25)
     if is_instance_valid(world):
         world.update_hud()
 
@@ -484,7 +484,9 @@ func _make_mobile_ui():
     # movement, aim, jump, sprint and fire can remain active simultaneously.
     fire_button = _make_button("●\nFIRE",Vector2(92,92),Vector2(-108,-104),Color(0.76,0.16,0.12,0.92))
     aim_button = _make_button("◎\nAIM",Vector2(74,74),Vector2(-410,-108),Color(0.12,0.24,0.34,0.94))
+    aim_button.visible = str(weapon_data.get("kind","")) == "sniper" or str(weapon_data.get("kind","")) == "dmr"
     use_button = _make_button("E\nUSE",Vector2(64,64),Vector2(-410,-198),Color(0.48,0.32,0.12,0.94))
+    use_button.visible = is_instance_valid(world) and world.selected_mode == 1
     scope_overlay = Control.new()
     scope_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
