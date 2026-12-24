@@ -19,6 +19,7 @@ var last_look = Vector2.ZERO
 var touch_actions = {}
 var fire_button
 var weapon_button
+var scoreboard_button
 var sprint_button
 var jump_button
 var reload_button
@@ -269,7 +270,7 @@ func _unhandled_input(_event):
     pass
 
 func _touch_button_at(pos):
-    for pair in [[fire_button,"fire"],[weapon_button,"switch"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"],[use_button,"interact"]]:
+    for pair in [[fire_button,"fire"],[weapon_button,"switch"],[scoreboard_button,"scoreboard"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"],[use_button,"interact"]]:
         var control = pair[0]
         if is_instance_valid(control) and control.visible and control.get_global_rect().has_point(pos):
             return pair[1]
@@ -282,6 +283,9 @@ func _set_touch_action(action,pressed):
         "switch":
             if pressed:
                 _cycle_weapon()
+        "scoreboard":
+            if is_instance_valid(world):
+                world.toggle_scoreboard(pressed)
         "reload":
             if pressed:
                 _reload()
@@ -577,6 +581,7 @@ func _make_mobile_ui():
     # movement, aim, jump, sprint and fire can remain active simultaneously.
     fire_button = _make_button("●\nFIRE",Vector2(92,92),Vector2(-108,-104),Color(0.76,0.16,0.12,0.92))
     weapon_button = _make_button("1 / 2 / 3\nSWAP",Vector2(78,66),Vector2(-510,-18),Color(0.18,0.28,0.34,0.94))
+    scoreboard_button = _make_button("TAB",Vector2(70,50),Vector2(-510,-82),Color(0.15,0.22,0.28,0.94))
     aim_button = _make_button("◎\nAIM",Vector2(74,74),Vector2(-410,-108),Color(0.12,0.24,0.34,0.94))
     aim_button.visible = str(weapon_data.get("kind","")) == "sniper" or str(weapon_data.get("kind","")) == "dmr"
     use_button = _make_button("E\nUSE",Vector2(64,64),Vector2(-410,-198),Color(0.48,0.32,0.12,0.94))
