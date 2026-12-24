@@ -99,16 +99,16 @@ func _build_head_hitbox():
     head_area.set_meta("head_hitbox",true)
     head_area.collision_layer = 2
     head_area.collision_mask = 0
-    head_area.position = Vector3(0,0.62,-0.20)
+    head_area.position = Vector3(0,0.62,-0.12)
     var shape = CollisionShape3D.new()
     var sphere = SphereShape3D.new()
-    sphere.radius = 0.22
+    sphere.radius = 0.29
     shape.shape = sphere
     head_area.add_child(shape)
     add_child(head_area)
 
 func _physics_process(delta):
-    if dead or not is_instance_valid(target) or not is_instance_valid(game) or game.enemies_left <= 0:
+    if dead or not is_instance_valid(target) or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
         velocity = Vector3.ZERO
         return
     attack_cooldown = maxf(0.0,attack_cooldown-delta)
@@ -168,6 +168,8 @@ func _fire_at_player():
 
 
 func _draw_tracer(start_pos,end_pos):
+    if dead or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
+        return
     var mesh = ImmediateMesh.new()
     var material = StandardMaterial3D.new()
     material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -186,6 +188,8 @@ func _draw_tracer(start_pos,end_pos):
 
 func stop_combat():
     dead = true
+    if is_instance_valid(weapon_root):
+        weapon_root.visible = false
     velocity = Vector3.ZERO
     set_physics_process(false)
     if is_instance_valid(weapon_root):
