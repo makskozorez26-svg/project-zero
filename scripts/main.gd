@@ -808,7 +808,7 @@ func _spawn_player():
     player.setup(self, WEAPONS[selected_weapon])
 
 func _spawn_enemies():
-    var spots = [Vector3(-23,1,-18),Vector3(23,1,-18),Vector3(-17,1,-27),Vector3(17,1,-27),Vector3(0,1,-21),Vector3(-7,1,-5),Vector3(8,1,-8),Vector3(0,1,2)]
+    var spots = [Vector3(-23,1,-12),Vector3(23,1,-12),Vector3(-17,1,-18),Vector3(17,1,-18),Vector3(0,1,-18),Vector3(-7,1,-5),Vector3(8,1,-8),Vector3(0,1,2)]
     if player_side == "T":
         for i in range(spots.size()):
             spots[i].z = -spots[i].z
