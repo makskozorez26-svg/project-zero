@@ -215,7 +215,7 @@ func _fire_at_player():
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty() and hit.collider == target:
         _draw_tracer(origin,hit.position)
-        target.take_enemy_damage(7)
+        target.take_enemy_damage(7,str(get_meta("callsign","BOT")))
 
 
 func _draw_tracer(start_pos,end_pos):
