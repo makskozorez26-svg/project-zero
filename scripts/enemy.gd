@@ -87,6 +87,17 @@ func _build_model():
     _part(model_root,BoxMesh.new(),Vector3(0.25,-0.08,-0.12),Vector3(0.12,0.22,0.13),fabric)
     _part(model_root,BoxMesh.new(),Vector3(-0.25,0.22,0.03),Vector3(0.10,0.16,0.14),dark)
     _part(model_root,BoxMesh.new(),Vector3(0.25,0.20,-0.10),Vector3(0.08,0.16,0.08),accent)
+    # Layered field equipment: straps, buckles, radio antenna, pouches and helmet hardware.
+    for side in [-1.0, 1.0]:
+        _part(model_root,BoxMesh.new(),Vector3(side*0.105,0.13,-0.345),Vector3(0.035,0.31,0.025),dark)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.235,-0.19,-0.225),Vector3(0.105,0.14,0.09),armor)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.235,-0.19,-0.275),Vector3(0.075,0.025,0.018),accent)
+        _part(model_root,SphereMesh.new(),Vector3(side*0.47,-0.23,-0.16),Vector3(0.055,0.07,0.055),dark)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.16,-0.82,-0.075),Vector3(0.16,0.09,0.045),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.37,-0.19),Vector3(0.26,0.055,0.035),dark)
+    _part(model_root,CylinderMesh.new(),Vector3(0.28,0.30,0.02),Vector3(0.012,0.012,0.28),metal)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.93,0.015),Vector3(0.12,0.025,0.12),accent)
+    _part(model_root,BoxMesh.new(),Vector3(0,-0.30,-0.235),Vector3(0.30,0.045,0.025),metal)
     # Readable compact rifle held across the chest.
     weapon_root = Node3D.new()
     weapon_root.position = Vector3(0.27,-0.04,-0.34)

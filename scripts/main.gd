@@ -437,7 +437,7 @@ func _show_shop():
     shop_preview.set("weapon_kind",str(selected.kind))
     preview_panel.add_child(shop_preview)
     var stat_text = Label.new()
-    stat_text.text = "УРОН ПО ТЕЛУ       %d\nУРОН В ГОЛОВУ   %d\nМАГАЗИН              %d\nЗАПАС ПАТРОНОВ  %d\nСКОРОСТРЕЛЬНОСТЬ  %.2f сек\nПЕРЕЗАРЯДКА       %.2f сек" % [selected.damage,int(round(float(selected.damage)*float(selected.head_mult))),selected.mag,selected.reserve,selected.rate,selected.reload]
+    stat_text.text = "УРОН ПО ТЕЛУ       %d\nУРОН В ГОЛОВУ   %d\nМАГАЗИН              %d\nЗАПАС ПАТРОНОВ  %d\nТЕМП СТРЕЛЬБЫ    %.1f выстр/с\nРАЗБРОС               %.3f\nПЕРЕЗАРЯДКА       %.2f сек" % [selected.damage,int(round(float(selected.damage)*float(selected.head_mult))),selected.mag,selected.reserve,1.0/float(selected.rate),selected.spread,selected.reload]
     stat_text.position = Vector2(30,292)
     stat_text.size = Vector2(420,135)
     stat_text.add_theme_font_size_override("font_size",16)

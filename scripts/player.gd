@@ -76,7 +76,7 @@ func _add_actions():
     _bind_key("move_left",KEY_A)
     _bind_key("move_right",KEY_D)
     _bind_key("reload",KEY_R)
-    _bind_key("jump",KEY_SPACE)
+    _bind_key("jump",KEY_SPACE)\n    if not InputMap.has_action("inspect_weapon"):\n        InputMap.add_action("inspect_weapon")\n    _bind_key("inspect_weapon",KEY_T)
     if InputMap.action_get_events("fire").is_empty():
         var mouse = InputEventMouseButton.new()
         mouse.button_index = MOUSE_BUTTON_LEFT
@@ -460,3 +460,16 @@ func _make_button(label_text,button_size,offset,tint):
 
 func _jump():
     jump_requested = true
+
+func _inspect_weapon():
+    if reload_timer > 0.0 or not is_instance_valid(weapon_model):
+        return
+    if is_instance_valid(reload_tween) and reload_tween.is_running():
+        reload_tween.kill()
+    var inspect_tween = create_tween()
+    inspect_tween.set_trans(Tween.TRANS_SINE)
+    inspect_tween.set_ease(Tween.EASE_IN_OUT)
+    inspect_tween.tween_property(weapon_model, "rotation:y", -0.62, 0.28)
+    inspect_tween.parallel().tween_property(weapon_model, "rotation:z", 0.18, 0.28)
+    inspect_tween.tween_property(weapon_model, "rotation:y", 0.0, 0.32)
+    inspect_tween.parallel().tween_property(weapon_model, "rotation:z", 0.0, 0.32)
