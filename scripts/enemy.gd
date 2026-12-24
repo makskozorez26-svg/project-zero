@@ -42,85 +42,61 @@ func _part(parent,mesh_resource,pos,scale,material):
 func _build_model():
     model_root = Node3D.new()
     add_child(model_root)
-    var uniforms = [Color(0.105,0.16,0.19),Color(0.20,0.14,0.10),Color(0.09,0.15,0.12)]
-    var armor_colors = [Color(0.22,0.28,0.30),Color(0.30,0.23,0.16),Color(0.16,0.24,0.19)]
+    var uniforms = [Color(0.10,0.15,0.17),Color(0.20,0.15,0.11),Color(0.08,0.14,0.11)]
+    var armor_colors = [Color(0.23,0.29,0.31),Color(0.31,0.24,0.17),Color(0.16,0.25,0.20)]
     var uniform = _material(uniforms[enemy_variant])
-    var armor = _material(armor_colors[enemy_variant],0.32)
-    var skin = _material(Color(0.42,0.30,0.23))
-    var dark = _material(Color(0.035,0.045,0.052),0.42)
-    var fabric = _material(Color(0.12,0.14,0.14))
-    var metal = _material(Color(0.30,0.34,0.35),0.78)
-    var accent = _material(Color(0.72,0.48,0.16),0.35)
-    _part(model_root,CapsuleMesh.new(),Vector3(0,0.02,0),Vector3(0.36,0.43,0.22),uniform)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.06,-0.055),Vector3(0.52,0.49,0.24),armor)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.18,-0.19),Vector3(0.43,0.20,0.055),fabric)
-    _part(model_root,BoxMesh.new(),Vector3(0,-0.19,-0.19),Vector3(0.43,0.12,0.06),dark)
-    for i in range(3):
-        var x = -0.145 + float(i) * 0.145
-        _part(model_root,BoxMesh.new(),Vector3(x,-0.005,-0.225),Vector3(0.105,0.19,0.075),fabric)
-        _part(model_root,BoxMesh.new(),Vector3(x,-0.015,-0.267),Vector3(0.075,0.10,0.012),armor)
-    for side in [-1.0,1.0]:
-        var shoulder = _part(model_root,SphereMesh.new(),Vector3(side*0.34,0.20,-0.025),Vector3(0.22,0.18,0.22),armor)
-        shoulder.rotation.z = side * -0.16
-        var arm = _part(model_root,CapsuleMesh.new(),Vector3(side*0.39,-0.015,-0.10),Vector3(0.13,0.34,0.13),uniform)
-        arm.rotation.z = side * -0.18
-        _part(model_root,BoxMesh.new(),Vector3(side*0.40,-0.20,-0.17),Vector3(0.14,0.16,0.15),armor)
-        _part(model_root,CapsuleMesh.new(),Vector3(side*0.17,-0.49,0.015),Vector3(0.17,0.43,0.17),uniform)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.66,-0.035),Vector3(0.21,0.16,0.23),armor)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.82,-0.10),Vector3(0.23,0.12,0.36),dark)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.42,-0.13),Vector3(0.12,0.12,0.07),dark)
-    _part(model_root,CylinderMesh.new(),Vector3(0,0.42,0),Vector3(0.13,0.12,0.13),skin)
-    _part(model_root,SphereMesh.new(),Vector3(0,0.62,0),Vector3(0.25,0.29,0.23),skin)
-    _part(model_root,SphereMesh.new(),Vector3(0,0.77,0.015),Vector3(0.30,0.20,0.28),dark)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.67,-0.19),Vector3(0.25,0.10,0.055),fabric)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.53,-0.17),Vector3(0.23,0.12,0.09),dark)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.86,0.02),Vector3(0.34,0.045,0.29),armor)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.78,-0.16),Vector3(0.23,0.035,0.05),accent)
-    _part(model_root,BoxMesh.new(),Vector3(0,-0.25,-0.02),Vector3(0.55,0.08,0.34),dark)
-    _part(model_root,BoxMesh.new(),Vector3(-0.31,-0.10,-0.02),Vector3(0.12,0.22,0.13),fabric)
-    _part(model_root,BoxMesh.new(),Vector3(0.31,-0.10,-0.02),Vector3(0.12,0.22,0.13),fabric)
-    # Layered modern operator kit: helmet rails, tinted visor, carrier plates,
-    # shoulder ID, radio pack, belt pouches, knee guards and reinforced boots.
-    var visor = _material(Color(0.035,0.12,0.16),0.72)
-    var rubber = _material(Color(0.025,0.032,0.038),0.08)
-    var webbing = _material(Color(0.24,0.22,0.16),0.12)
-    var glass = _material(Color(0.10,0.24,0.29),0.82)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.02,0.13),Vector3(0.39,0.43,0.20),dark)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.08,-0.205),Vector3(0.38,0.30,0.035),armor)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.08,-0.229),Vector3(0.30,0.21,0.025),fabric)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.18,-0.25),Vector3(0.31,0.055,0.025),webbing)
-    _part(model_root,BoxMesh.new(),Vector3(-0.19,0.03,-0.252),Vector3(0.09,0.25,0.035),webbing)
-    _part(model_root,BoxMesh.new(),Vector3(0.19,0.03,-0.252),Vector3(0.09,0.25,0.035),webbing)
+    var armor = _material(armor_colors[enemy_variant],0.28)
+    var dark = _material(Color(0.025,0.034,0.039),0.38)
+    var fabric = _material(Color(0.12,0.15,0.16))
+    var metal = _material(Color(0.34,0.39,0.41),0.72)
+    var visor = _material(Color(0.035,0.13,0.17),0.78)
+    var accent = _material(Color(0.82,0.43,0.16),0.3)
+    # A single coherent operator silhouette: rounded anatomy under fitted armor.
+    var torso = _part(model_root,CapsuleMesh.new(),Vector3(0,0.02,0),Vector3(0.39,0.53,0.24),uniform)
+    torso.rotation.z = PI
+    _part(model_root,SphereMesh.new(),Vector3(0,-0.36,0),Vector3(0.34,0.23,0.25),uniform)
+    _part(model_root,CapsuleMesh.new(),Vector3(0,0.04,-0.17),Vector3(0.37,0.40,0.13),armor)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.05,-0.285),Vector3(0.30,0.30,0.035),fabric)
     for x in [-0.12,0.0,0.12]:
-        _part(model_root,BoxMesh.new(),Vector3(x,-0.12,-0.285),Vector3(0.09,0.12,0.035),dark)
-        _part(model_root,BoxMesh.new(),Vector3(x,-0.12,-0.307),Vector3(0.065,0.07,0.012),accent)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.64,-0.205),Vector3(0.25,0.11,0.035),visor)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.66,-0.226),Vector3(0.18,0.035,0.012),glass)
-    _part(model_root,BoxMesh.new(),Vector3(-0.16,0.81,0.0),Vector3(0.055,0.17,0.24),dark)
-    _part(model_root,BoxMesh.new(),Vector3(0.16,0.81,0.0),Vector3(0.055,0.17,0.24),dark)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.91,0.03),Vector3(0.26,0.055,0.24),armor)
-    _part(model_root,BoxMesh.new(),Vector3(0,0.44,0.14),Vector3(0.32,0.28,0.18),uniform)
-    _part(model_root,BoxMesh.new(),Vector3(0,-0.29,0.02),Vector3(0.48,0.14,0.31),webbing)
+        _part(model_root,BoxMesh.new(),Vector3(x,-0.10,-0.31),Vector3(0.075,0.11,0.035),dark)
+    # Neck, head, helmet and low-profile face protection.
+    _part(model_root,CylinderMesh.new(),Vector3(0,0.47,0),Vector3(0.10,0.13,0.10),fabric)
+    _part(model_root,SphereMesh.new(),Vector3(0,0.66,0),Vector3(0.22,0.27,0.20),dark)
+    _part(model_root,SphereMesh.new(),Vector3(0,0.77,0.015),Vector3(0.25,0.20,0.23),armor)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.68,-0.185),Vector3(0.20,0.075,0.025),visor)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.52,-0.16),Vector3(0.19,0.12,0.07),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0,0.89,0.01),Vector3(0.28,0.055,0.25),fabric)
+    # Shoulders and articulated arms; each segment is a capsule rather than a stack of cubes.
     for side in [-1.0,1.0]:
-        _part(model_root,BoxMesh.new(),Vector3(side*0.19,-0.29,-0.16),Vector3(0.12,0.16,0.09),fabric)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.54,-0.13),Vector3(0.22,0.16,0.08),armor)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.55,-0.18),Vector3(0.13,0.08,0.025),dark)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.17,-0.86,-0.18),Vector3(0.25,0.13,0.40),rubber)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.39,-0.04,-0.18),Vector3(0.16,0.10,0.07),dark)
-        _part(model_root,BoxMesh.new(),Vector3(side*0.39,-0.20,-0.22),Vector3(0.15,0.12,0.045),armor)
+        var shoulder = _part(model_root,SphereMesh.new(),Vector3(side*0.34,0.22,-0.01),Vector3(0.20,0.19,0.20),armor)
+        shoulder.rotation.z = side * -0.18
+        var upper = _part(model_root,CapsuleMesh.new(),Vector3(side*0.40,0.00,-0.04),Vector3(0.125,0.31,0.125),uniform)
+        upper.rotation.z = side * -0.16
+        var forearm = _part(model_root,CapsuleMesh.new(),Vector3(side*0.42,-0.22,-0.17),Vector3(0.105,0.25,0.105),armor)
+        forearm.rotation.z = side * -0.08
+        _part(model_root,SphereMesh.new(),Vector3(side*0.42,-0.36,-0.19),Vector3(0.10,0.09,0.10),dark)
+        # Thighs, knee pads, shins and boots.
+        var thigh = _part(model_root,CapsuleMesh.new(),Vector3(side*0.16,-0.49,0.015),Vector3(0.145,0.34,0.15),uniform)
+        thigh.rotation.z = side * -0.025
+        _part(model_root,SphereMesh.new(),Vector3(side*0.16,-0.68,-0.105),Vector3(0.14,0.11,0.07),armor)
+        _part(model_root,CapsuleMesh.new(),Vector3(side*0.16,-0.78,0.015),Vector3(0.12,0.24,0.12),fabric)
+        _part(model_root,BoxMesh.new(),Vector3(side*0.16,-0.91,-0.10),Vector3(0.22,0.12,0.34),dark)
+    # Belt, radio and compact chest rig add detail without breaking proportions.
+    _part(model_root,BoxMesh.new(),Vector3(0,-0.31,-0.16),Vector3(0.44,0.10,0.12),dark)
+    _part(model_root,BoxMesh.new(),Vector3(-0.25,-0.08,-0.12),Vector3(0.12,0.22,0.13),fabric)
+    _part(model_root,BoxMesh.new(),Vector3(0.25,-0.08,-0.12),Vector3(0.12,0.22,0.13),fabric)
+    _part(model_root,BoxMesh.new(),Vector3(-0.25,0.22,0.03),Vector3(0.10,0.16,0.14),dark)
+    _part(model_root,BoxMesh.new(),Vector3(0.25,0.20,-0.10),Vector3(0.08,0.16,0.08),accent)
+    # Readable compact rifle held across the chest.
     weapon_root = Node3D.new()
     weapon_root.position = Vector3(0.27,-0.04,-0.34)
     model_root.add_child(weapon_root)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0,0.03),Vector3(0.12,0.13,0.34),dark)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0,-0.25),Vector3(0.085,0.10,0.34),metal)
-    var barrel = _part(weapon_root,CylinderMesh.new(),Vector3(0,0,-0.53),Vector3(0.035,0.035,0.32),metal)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,0.03),Vector3(0.11,0.13,0.32),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,-0.23),Vector3(0.075,0.09,0.30),metal)
+    var barrel = _part(weapon_root,CylinderMesh.new(),Vector3(0,0,-0.49),Vector3(0.026,0.026,0.26),metal)
     barrel.rotation.x = PI/2.0
-    _part(weapon_root,BoxMesh.new(),Vector3(0,-0.16,-0.01),Vector3(0.085,0.25,0.13),fabric)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0.14,-0.12),Vector3(0.07,0.075,0.20),dark)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0.02,0.28),Vector3(0.09,0.12,0.22),uniform)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0.13,-0.48),Vector3(0.10,0.035,0.08),dark)
-    _part(weapon_root,BoxMesh.new(),Vector3(0,0.10,0.03),Vector3(0.07,0.045,0.28),metal)
-
+    _part(weapon_root,BoxMesh.new(),Vector3(0,-0.14,-0.02),Vector3(0.075,0.22,0.11),fabric)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.12,-0.12),Vector3(0.06,0.06,0.18),dark)
 
 func _build_head_hitbox():
     head_area = Area3D.new()
@@ -177,7 +153,7 @@ func _has_line_of_sight(origin,destination):
     return not hit.is_empty() and hit.collider == target
 
 func _fire_at_player():
-    if dead or not is_instance_valid(target) or not is_instance_valid(game) or game.enemies_left <= 0:
+    if dead or not is_instance_valid(target) or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
         return
     var origin = global_position + Vector3(0,0.55,0) + (-global_transform.basis.z * 0.55)
     var destination = target.global_position + Vector3(0,0.28,0)
@@ -197,7 +173,7 @@ func _fire_at_player():
 
 
 func _draw_tracer(start_pos,end_pos):
-    if dead or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
+    if dead or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0 or not is_instance_valid(game.world_root):
         return
     var mesh = ImmediateMesh.new()
     var material = StandardMaterial3D.new()
@@ -220,6 +196,8 @@ func stop_combat():
     if is_instance_valid(weapon_root):
         weapon_root.visible = false
     velocity = Vector3.ZERO
+    attack_cooldown = 999999.0
+    set_process(false)
     set_physics_process(false)
     if is_instance_valid(weapon_root):
         weapon_root.visible = false

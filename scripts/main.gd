@@ -14,7 +14,7 @@ const WEAPONS = {
     "Revolver": {"name":"R-44 Revolver", "price":1100, "damage":62, "mag":6, "reserve":48, "rate":0.48, "pellets":1, "spread":0.004, "reload":1.9, "kind":"revolver", "head_mult":2.6},
     "Sniper": {"name":"Longshot .308", "price":2300, "damage":115, "mag":5, "reserve":35, "rate":1.0, "pellets":1, "spread":0.0005, "reload":2.2, "kind":"sniper", "head_mult":3.0}
 }
-const MAPS = ["HARBOR 09", "BLACKSITE", "NEON DISTRICT"]
+const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT"]
 var credits = 500
 var owned = ["Pistol", "Rifle"]
 var selected_weapon = "Rifle"
@@ -31,6 +31,9 @@ var enemies_left = 0
 var combat_active = false
 var world_root
 var shop_detail
+var shop_preview
+var shop_inspect_button
+var shop_inspect_mode = false
 var hitmarker
 var hitmarker_timer = 0.0
 var profile_stats = {"kills":0,"headshots":0,"matches":0,"wins":0}
@@ -362,66 +365,103 @@ func _show_inventory():
     menu_layer.add_child(back)
 
 func _show_shop():
-    _make_menu_base("ARMORY  /  WEAPON SYSTEMS")
+    _make_menu_base("АРСЕНАЛ  /  ВЫБОР И ОСМОТР ОРУЖИЯ")
+    shop_inspect_mode = false
+    var list_panel = Panel.new()
+    list_panel.position = Vector2(48,185)
+    list_panel.size = Vector2(660,470)
+    list_panel.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.96),Color(0.30,0.43,0.49,0.9)))
+    menu_layer.add_child(list_panel)
     var list = ScrollContainer.new()
-    list.position = Vector2(70, 180)
-    list.size = Vector2(660, 485)
-    menu_layer.add_child(list)
+    list.position = Vector2(14,14)
+    list.size = Vector2(632,440)
+    list_panel.add_child(list)
     var rows = VBoxContainer.new()
-    rows.custom_minimum_size = Vector2(625, 0)
-    rows.add_theme_constant_override("separation", 8)
+    rows.custom_minimum_size = Vector2(600,0)
+    rows.add_theme_constant_override("separation",8)
     list.add_child(rows)
     for id in WEAPONS.keys():
         var data = WEAPONS[id]
         var owned_now = owned.has(id)
         var row = HBoxContainer.new()
-        row.custom_minimum_size = Vector2(610, 74)
-        row.add_theme_constant_override("separation", 12)
+        row.custom_minimum_size = Vector2(590,86)
+        row.add_theme_constant_override("separation",10)
         rows.add_child(row)
         var icon = Control.new()
-        icon.custom_minimum_size = Vector2(104, 62)
+        icon.custom_minimum_size = Vector2(142,78)
         icon.set_script(preload("res://scripts/weapon_icon.gd"))
-        icon.set("weapon_kind", str(data.kind))
+        icon.set("weapon_kind",str(data.kind))
         row.add_child(icon)
         var details = VBoxContainer.new()
         details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(details)
         var title = Label.new()
-        title.text = data.name
-        title.add_theme_font_size_override("font_size", 17)
-        title.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
+        title.text = str(data.name).to_upper() + ("  •  ВЫБРАНО" if selected_weapon == id else "")
+        title.add_theme_font_size_override("font_size",15)
+        title.add_theme_color_override("font_color",Color(0.95,0.78,0.43) if selected_weapon == id else Color(0.9,0.94,0.96))
         details.add_child(title)
         var stats = Label.new()
-        stats.text = "DMG %d   MAG %d   RATE %.2f" % [data.damage, data.mag, data.rate]
-        stats.add_theme_font_size_override("font_size", 12)
-        stats.add_theme_color_override("font_color", Color(0.57, 0.68, 0.73))
+        stats.text = "УРОН %d   |   МАГ %d   |   %.1f ВЫСТР/С" % [data.damage,data.mag,1.0/float(data.rate)]
+        stats.add_theme_font_size_override("font_size",11)
+        stats.add_theme_color_override("font_color",Color(0.63,0.75,0.80))
         details.add_child(stats)
         var action = Button.new()
         if selected_weapon == id:
-            action.text = "EQUIPPED"
+            action.text = "ВЫБРАНО"
             action.disabled = true
         elif owned_now:
-            action.text = "EQUIP"
+            action.text = "ВЫБРАТЬ"
         else:
             action.text = "%d CR" % int(data.price)
             action.disabled = credits < int(data.price)
-        action.custom_minimum_size = Vector2(112, 52)
+        action.custom_minimum_size = Vector2(105,54)
         action.pressed.connect(_choose_weapon.bind(id))
         row.add_child(action)
-    var detail = Label.new()
-    detail.text = "Выбирай оружие под дистанцию и стиль боя. Каждая модель имеет собственную геометрию, темп стрельбы и магазин."
-    detail.position = Vector2(770, 220)
-    detail.size = Vector2(400, 150)
-    detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    detail.add_theme_font_size_override("font_size", 19)
-    detail.add_theme_color_override("font_color", Color(0.65, 0.76, 0.82))
-    menu_layer.add_child(detail)
+    var preview_panel = Panel.new()
+    preview_panel.position = Vector2(735,185)
+    preview_panel.size = Vector2(480,470)
+    preview_panel.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.06,0.97),Color(0.40,0.52,0.57,0.95)))
+    menu_layer.add_child(preview_panel)
+    var selected = WEAPONS[selected_weapon]
+    var preview_title = Label.new()
+    preview_title.text = str(selected.name).to_upper()
+    preview_title.position = Vector2(24,18)
+    preview_title.size = Vector2(430,38)
+    preview_title.add_theme_font_size_override("font_size",23)
+    preview_title.add_theme_color_override("font_color",Color(0.95,0.78,0.43))
+    preview_panel.add_child(preview_title)
+    shop_preview = Control.new()
+    shop_preview.position = Vector2(22,70)
+    shop_preview.size = Vector2(436,205)
+    shop_preview.set_script(preload("res://scripts/weapon_icon.gd"))
+    shop_preview.set("weapon_kind",str(selected.kind))
+    preview_panel.add_child(shop_preview)
+    var stat_text = Label.new()
+    stat_text.text = "УРОН ПО ТЕЛУ       %d\nУРОН В ГОЛОВУ   %d\nМАГАЗИН              %d\nЗАПАС ПАТРОНОВ  %d\nСКОРОСТРЕЛЬНОСТЬ  %.2f сек\nПЕРЕЗАРЯДКА       %.2f сек" % [selected.damage,int(round(float(selected.damage)*float(selected.head_mult))),selected.mag,selected.reserve,selected.rate,selected.reload]
+    stat_text.position = Vector2(30,292)
+    stat_text.size = Vector2(420,135)
+    stat_text.add_theme_font_size_override("font_size",16)
+    stat_text.add_theme_color_override("font_color",Color(0.75,0.85,0.89))
+    preview_panel.add_child(stat_text)
+    shop_inspect_button = Button.new()
+    shop_inspect_button.text = "ВРАЩАТЬ ОБЗОР"
+    shop_inspect_button.position = Vector2(28,425)
+    shop_inspect_button.size = Vector2(205,42)
+    shop_inspect_button.pressed.connect(_toggle_weapon_inspect)
+    preview_panel.add_child(shop_inspect_button)
     var back = Button.new()
     back.text = "НАЗАД"
-    back.position = Vector2(830, 570)
-    back.size = Vector2(260, 58)
+    back.position = Vector2(970,665)
+    back.size = Vector2(245,44)
     back.pressed.connect(_show_main_menu)
     menu_layer.add_child(back)
+
+func _toggle_weapon_inspect():
+    shop_inspect_mode = not shop_inspect_mode
+    if is_instance_valid(shop_preview):
+        shop_preview.set("inspect_mode",shop_inspect_mode)
+    if is_instance_valid(shop_inspect_button):
+        shop_inspect_button.text = "ОСТАНОВИТЬ ОСМОТР" if shop_inspect_mode else "ВРАЩАТЬ ОБЗОР"
 
 func _choose_weapon(id):
     if owned.has(id):
@@ -437,6 +477,7 @@ func _choose_weapon(id):
     _show_shop()
 
 func _start_game():
+    set_process(true)
     combat_active = true
     if is_instance_valid(menu_layer):
         menu_layer.visible = false
@@ -574,29 +615,41 @@ func _build_level():
     _add_scatter_details()
 
 func _build_harbor():
-    var container_colors = [Color(0.42,0.13,0.09), Color(0.10,0.25,0.31), Color(0.37,0.34,0.20), Color(0.16,0.28,0.22)]
-    for i in range(6):
-        var x = -17.0 + float(i % 3) * 17.0
-        var z = -13.0 + float(i / 3) * 22.0
-        var c = container_colors[i % container_colors.size()]
-        _box("Freight container", Vector3(x,1.35,z), Vector3(7.5,2.7,8), c, true, 0.66, 0.25)
-        for rib in range(1,8):
-            _box("Container rib", Vector3(x - 3.45 + rib * 0.88,1.35,z - 4.04), Vector3(0.07,2.48,0.08), c.lightened(0.18), false)
-        _box("Container door", Vector3(x,1.35,z + 4.06), Vector3(6.7,2.45,0.07), c.darkened(0.25), false)
-        for side in [-1,1]:
-            _box("Door locking bar", Vector3(x + side * 2.5,1.35,z + 4.13), Vector3(0.08,2.3,0.08), Color(0.55,0.57,0.54), false, 0.4, 0.7)
-    _box("Harbor warehouse", Vector3(0,3,-20), Vector3(20,6,3), Color(0.25,0.28,0.29), true)
-    _box("Warehouse roof", Vector3(0,6.2,-20), Vector3(21,0.4,4), Color(0.12,0.15,0.17), true, 0.55, 0.3)
-    _box("Loading dock", Vector3(0,0.65,-17.4), Vector3(15,1.3,2), Color(0.34,0.34,0.31), true)
-    for x in [-18,-9,0,9,18]:
-        _cylinder("Mooring bollard", Vector3(x,0.55,17), 0.32,1.1,Color(0.16,0.18,0.18),true)
-        _box("Yellow safety stripe", Vector3(x,0.015,0), Vector3(0.12,0.02,43), Color(0.82,0.62,0.12), false)
-    for x in [-15,15]:
-        _light(Vector3(x,4,0), Color(1.0,0.72,0.42), 1.8, 13)
-        _box("Floodlight mast", Vector3(x,3,0), Vector3(0.18,6,0.18), Color(0.12,0.14,0.15), true)
-    _box("Cargo pallet", Vector3(-5,0.35,10), Vector3(3,0.7,2), Color(0.34,0.22,0.12), true)
-    _box("Cargo pallet", Vector3(7,0.35,-2), Vector3(3,0.7,2), Color(0.34,0.22,0.12), true)
-
+    # Rebuilt open cargo terminal: distinct lanes, low cover and readable sightlines.
+    var concrete = Color(0.27,0.30,0.30)
+    var steel = Color(0.16,0.22,0.25)
+    var rust = Color(0.43,0.19,0.12)
+    var blue = Color(0.10,0.27,0.34)
+    var sand = Color(0.42,0.36,0.24)
+    _box("Harbor loading hall",Vector3(0,3,-19),Vector3(26,6,5),concrete,true,0.9)
+    _box("Loading hall roof",Vector3(0,6.2,-19),Vector3(27,0.4,6),steel,true,0.55,0.35)
+    for x in [-10,-5,0,5,10]:
+        _box("Loading bay shutter",Vector3(x,2.2,-16.43),Vector3(3.7,4.2,0.12),Color(0.22,0.25,0.26),false,0.7,0.3)
+        _box("Bay warning stripe",Vector3(x,0.12,-16.25),Vector3(3.5,0.08,0.22),Color(0.88,0.58,0.12),false)
+    var cargo = [[Vector3(-15,1.35,-7),rust],[Vector3(15,1.35,-7),blue],[Vector3(-15,1.35,7),sand],[Vector3(15,1.35,7),rust],[Vector3(-7,1.35,15),blue],[Vector3(7,1.35,15),sand]]
+    for item in cargo:
+        var p: Vector3 = item[0]
+        var col: Color = item[1]
+        _box("Cargo container",p,Vector3(6.5,2.7,5.2),col,true,0.62,0.22)
+        for rib in range(1,7):
+            _box("Container vertical rib",Vector3(p.x-3.05+float(rib)*0.87,p.y,p.z-2.64),Vector3(0.065,2.45,0.08),col.lightened(0.18),false,0.6,0.3)
+        _box("Container ID panel",Vector3(p.x,p.y+0.72,p.z-2.68),Vector3(1.7,0.42,0.06),Color(0.78,0.69,0.48),false)
+    _box("Central cargo lane marking",Vector3(0,0.015,1),Vector3(4,0.025,36),Color(0.62,0.55,0.34),false)
+    for z in [-11,-1,9]:
+        _box("Concrete waist cover",Vector3(0,0.72,z),Vector3(5.2,1.44,1.15),Color(0.34,0.36,0.35),true,0.92)
+        _box("Cover edge stripe",Vector3(0,1.47,z-0.58),Vector3(5.2,0.06,0.08),Color(0.88,0.57,0.12),false)
+    for x in [-20,20]:
+        _box("Crane support",Vector3(x,4,0),Vector3(0.55,8,0.55),steel,true,0.42,0.65)
+        _box("Crane crossbeam",Vector3(x*0.72,7.8,-1),Vector3(12,0.35,0.45),steel,true,0.42,0.65)
+        _light(Vector3(x*0.72,7.25,-1),Color(1.0,0.78,0.52),2.1,17)
+    _box("Dock safety barrier",Vector3(0,0.7,21),Vector3(42,1.4,0.35),Color(0.22,0.27,0.27),true)
+    for x in range(-19,20,4):
+        _box("Barrier reflective panel",Vector3(float(x),0.72,20.78),Vector3(1.25,0.58,0.04),Color(0.86,0.57,0.13),false)
+    _box("Forklift body",Vector3(-5,0.72,4),Vector3(2.2,1.25,3.0),Color(0.72,0.42,0.10),true,0.5,0.3)
+    _box("Forklift mast",Vector3(-5,1.75,2.45),Vector3(0.18,2.4,0.18),steel,true,0.4,0.7)
+    _box("Forklift fork",Vector3(-5,0.28,1.5),Vector3(1.4,0.12,1.4),steel,false,0.4,0.7)
+    for x in [-18,18]:
+        _light(Vector3(x,5,12),Color(1.0,0.78,0.56),1.8,14)
 func _build_blacksite():
     _box("Main bunker", Vector3(0,3,-20), Vector3(30,6,5), Color(0.19,0.22,0.22), true)
     _box("Bunker roof", Vector3(0,6.2,-20), Vector3(31,0.4,6), Color(0.10,0.12,0.13), true, 0.55, 0.4)
@@ -687,6 +740,7 @@ func enemy_down(headshot = false):
 
 func _stop_combat_entities():
     combat_active = false
+    set_process(false)
     for hostile in get_tree().get_nodes_in_group("hostile_units"):
         if is_instance_valid(hostile) and hostile.has_method("stop_combat"):
             hostile.stop_combat()
@@ -696,6 +750,10 @@ func _stop_combat_entities():
     for projectile in get_tree().get_nodes_in_group("combat_projectiles"):
         if is_instance_valid(projectile):
             projectile.free()
+    for hostile in get_tree().get_nodes_in_group("hostile_units"):
+        if is_instance_valid(hostile):
+            hostile.set_process(false)
+            hostile.set_physics_process(false)
 
 func _show_complete_button():
     var complete = Button.new()

@@ -25,6 +25,8 @@ var fire_pressed = false
 var weapon_data = {}
 var weapon_name = "AR-4"
 var weapon_model
+var weapon_magazine
+var reload_tween
 var mobile_ui
 var mobile_layer
 var health_flash = 0.0
@@ -146,6 +148,13 @@ func _build_weapon_model():
             _weapon_box(Vector3(0,-0.13,0.1),Vector3(0.10,0.24,0.14),grip)
             _weapon_box(Vector3(0,0.12,-0.12),Vector3(0.07,0.045,0.27),dark)
             _weapon_box(Vector3(0,-0.08,-0.12),Vector3(0.08,0.17,0.14),body)
+    weapon_magazine = MeshInstance3D.new()
+    var mag_mesh = BoxMesh.new()
+    mag_mesh.size = Vector3(0.095,0.22,0.13)
+    weapon_magazine.mesh = mag_mesh
+    weapon_magazine.position = Vector3(0,-0.17,0.08)
+    weapon_magazine.material_override = grip
+    weapon_model.add_child(weapon_magazine)
     _weapon_box(Vector3(0,0.09,0.04),Vector3(0.04,0.035,0.11),bronze)
     # Additional long-gun silhouette: barrel, muzzle, top rail and iron sights.
     if kind != "pistol" and kind != "revolver":
@@ -364,12 +373,33 @@ func _eject_casing():
     get_tree().create_timer(4.0).timeout.connect(casing.queue_free)
 
 func _reload():
-    if reload_timer > 0.0 or ammo >= int(weapon_data.mag) or reserve <= 0:
+    if reload_timer > 0.0 or ammo >= int(weapon_data.mag) or reserve <= 0 or not is_instance_valid(world) or not world.combat_active:
         return
     reload_amount = int(weapon_data.mag) - ammo
     reload_timer = float(weapon_data.reload)
+    _play_reload_animation()
+
+func _play_reload_animation():
+    if not is_instance_valid(weapon_model):
+        return
+    if is_instance_valid(reload_tween) and reload_tween.is_running():
+        reload_tween.kill()
+    weapon_magazine.position = Vector3(0,-0.17,0.08)
+    weapon_model.position = Vector3(0.31,-0.28,-0.58)
+    weapon_model.rotation = Vector3.ZERO
+    reload_tween = create_tween()
+    reload_tween.tween_property(weapon_model,"rotation:x",-0.34,0.22)
+    reload_tween.parallel().tween_property(weapon_model,"position:y",-0.43,0.22)
+    reload_tween.tween_property(weapon_magazine,"position:y",-0.48,0.24)
+    reload_tween.parallel().tween_property(weapon_model,"rotation:z",-0.10,0.24)
+    reload_tween.tween_property(weapon_magazine,"position:y",-0.17,0.20)
+    reload_tween.tween_property(weapon_model,"rotation:x",0.0,0.24)
+    reload_tween.parallel().tween_property(weapon_model,"rotation:z",0.0,0.24)
+    reload_tween.parallel().tween_property(weapon_model,"position:y",-0.28,0.24)
 
 func take_enemy_damage(amount):
+    if not is_instance_valid(world) or not world.combat_active:
+        return
     health = maxi(0,health-amount)
     if health <= 0:
         health = 100
