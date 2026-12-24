@@ -7,6 +7,10 @@ on:
       - main
       - feature/sniper-bombmode-realism
 
+concurrency:
+  group: project-zero-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
