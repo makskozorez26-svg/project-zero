@@ -73,6 +73,7 @@ var session_deaths = 0
 var bot_kills = 0
 var scoreboard_panel
 var scoreboard_label
+var pause_layer
 
 func _ready():
     _load_save()
@@ -1267,6 +1268,86 @@ func _stop_combat_entities():
             hostile.set_process(false)
             hostile.set_physics_process(false)
 
+func _unhandled_input(event):
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+        if combat_active or buy_active:
+            if is_instance_valid(pause_layer):
+                _resume_game()
+            else:
+                _open_pause_menu()
+            get_viewport().set_input_as_handled()
+
+func _open_pause_menu():
+    if is_instance_valid(pause_layer):
+        return
+    pause_layer = CanvasLayer.new()
+    pause_layer.layer = 90
+    pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(pause_layer)
+    get_tree().paused = true
+    var shade = ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.005,0.012,0.02,0.82)
+    pause_layer.add_child(shade)
+    var panel = Panel.new()
+    panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    panel.position = Vector2(-235,-190)
+    panel.size = Vector2(470,380)
+    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.012,0.027,0.038,0.99),Color(0.86,0.35,0.17,1)))
+    shade.add_child(panel)
+    var title = Label.new()
+    title.text = "ОПЕРАЦИЯ ПРИОСТАНОВЛЕНА"
+    title.position = Vector2(28,28)
+    title.size = Vector2(414,42)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size",22)
+    title.add_theme_color_override("font_color",Color(0.97,0.72,0.39))
+    panel.add_child(title)
+    var sub = Label.new()
+    sub.text = "ИГРА НА ПАУЗЕ  /  ВЫБЕРИ ДЕЙСТВИЕ"
+    sub.position = Vector2(30,82)
+    sub.size = Vector2(410,28)
+    sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    sub.add_theme_font_size_override("font_size",13)
+    sub.add_theme_color_override("font_color",Color(0.69,0.82,0.86))
+    panel.add_child(sub)
+    var resume = Button.new()
+    resume.text = "ПРОДОЛЖИТЬ ИГРУ"
+    resume.position = Vector2(55,145)
+    resume.size = Vector2(360,62)
+    resume.add_theme_font_size_override("font_size",19)
+    resume.pressed.connect(_resume_game)
+    panel.add_child(resume)
+    var exit = Button.new()
+    exit.text = "ВЫЙТИ В ГЛАВНОЕ МЕНЮ"
+    exit.position = Vector2(55,225)
+    exit.size = Vector2(360,58)
+    exit.add_theme_font_size_override("font_size",17)
+    exit.pressed.connect(_leave_match_to_menu)
+    panel.add_child(exit)
+    var hint = Label.new()
+    hint.text = "ESC  /  НАЖМИ ЕЩЁ РАЗ, ЧТОБЫ ПРОДОЛЖИТЬ"
+    hint.position = Vector2(30,320)
+    hint.size = Vector2(410,22)
+    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hint.add_theme_font_size_override("font_size",11)
+    hint.add_theme_color_override("font_color",Color(0.53,0.67,0.72))
+    panel.add_child(hint)
+
+func _resume_game():
+    if is_instance_valid(pause_layer):
+        pause_layer.queue_free()
+    pause_layer = null
+    get_tree().paused = false
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _leave_match_to_menu():
+    get_tree().paused = false
+    if is_instance_valid(pause_layer):
+        pause_layer.queue_free()
+    pause_layer = null
+    _return_to_menu()
+
 func _show_complete_button():
     var complete = Button.new()
     complete.text = "ОПЕРАЦИЯ ЗАВЕРШЕНА  /  В МЕНЮ"
@@ -1331,6 +1412,14 @@ func toggle_scoreboard(show_scoreboard):
 func _build_hud():
     hud = CanvasLayer.new()
     add_child(hud)
+    var pause_button = Button.new()
+    pause_button.text = "Ⅱ"
+    pause_button.position = Vector2(get_viewport().get_visible_rect().size.x - 78,18)
+    pause_button.size = Vector2(58,54)
+    pause_button.add_theme_font_size_override("font_size",24)
+    pause_button.add_theme_color_override("font_color",Color(0.98,0.78,0.45))
+    pause_button.pressed.connect(_open_pause_menu)
+    hud.add_child(pause_button)
     var panel = Panel.new()
     panel.position = Vector2(20,18)
     panel.size = Vector2(340,105)
@@ -1432,6 +1521,11 @@ func update_hud():
             health_text.add_theme_color_override("font_color", Color(0.45,0.95,0.68) if player.health > 25 else Color(1,0.28,0.18))
 
 func _return_to_menu():
+    get_tree().paused = false
+    if is_instance_valid(pause_layer):
+        pause_layer.queue_free()
+    pause_layer = null
+    _stop_combat_entities()
     buy_active = false
     if is_instance_valid(buy_layer):
         buy_layer.queue_free()
