@@ -339,12 +339,13 @@ func _physics_process(delta):
         world.update_hud()
 
 func equip_primary(data):
+    var was_primary = weapon_name == str(weapon_slots.get("primary",{}).get("name",""))
     weapon_slots["primary"] = data.duplicate(true)
-    if weapon_name == str(weapon_slots["primary"].get("name","")):
+    if was_primary:
         _switch_weapon("primary")
 
 func _switch_weapon(slot):
-    if not weapon_slots.has(slot) or not is_instance_valid(world) or not world.combat_active:
+    if not weapon_slots.has(slot) or not is_instance_valid(world) or (not world.combat_active and not world.buy_active):
         return
     var next_data: Dictionary = weapon_slots[slot]
     if str(next_data.get("name","")) == weapon_name:
