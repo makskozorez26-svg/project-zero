@@ -18,6 +18,7 @@ var look_touch_id = -1
 var last_look = Vector2.ZERO
 var touch_actions = {}
 var fire_button
+var weapon_button
 var sprint_button
 var jump_button
 var reload_button
@@ -30,6 +31,9 @@ var aim_pressed = false
 var is_aiming = false
 var weapon_data = {}
 var weapon_name = "AR-4"
+var weapon_slots = {}
+var weapon_ammo = {}
+var weapon_reserve = {}
 var weapon_model
 var weapon_magazine
 var reload_tween
@@ -49,6 +53,9 @@ func setup(main, data):
     weapon_name = str(data.name)
     ammo = int(data.mag)
     reserve = int(data.reserve)
+    weapon_slots = {"primary": data.duplicate(true), "pistol": world.WEAPONS["Pistol"].duplicate(true), "knife": world.WEAPONS["Knife"].duplicate(true)}
+    weapon_ammo[weapon_name] = ammo
+    weapon_reserve[weapon_name] = reserve
     var col = CollisionShape3D.new()
     var capsule = CapsuleShape3D.new()
     capsule.radius = 0.38
@@ -117,6 +124,12 @@ func _build_weapon_model():
     var bronze = _material(Color(0.36,0.24,0.12),0.58,0.4)
     _weapon_box(Vector3(0,0,0),Vector3(0.14,0.14,0.36),body)
     match kind:
+        "knife":
+            _weapon_box(Vector3(0,-0.01,-0.22),Vector3(0.035,0.055,0.36),steel)
+            _weapon_box(Vector3(0,-0.01,-0.43),Vector3(0.012,0.035,0.22),bronze)
+            _weapon_box(Vector3(0,-0.01,0.02),Vector3(0.075,0.075,0.18),grip)
+            _weapon_box(Vector3(0,-0.01,-0.10),Vector3(0.14,0.035,0.045),dark)
+            return
         "pistol":
             _weapon_box(Vector3(0,0.055,-0.19),Vector3(0.105,0.075,0.30),dark)
             _weapon_box(Vector3(0,-0.13,0.10),Vector3(0.09,0.23,0.12),grip)
@@ -202,6 +215,13 @@ func _weapon_cylinder(pos,radius,height,mat):
     weapon_model.add_child(mesh)
 
 func _input(event):
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_1:
+            _switch_weapon("primary")
+        elif event.keycode == KEY_2:
+            _switch_weapon("pistol")
+        elif event.keycode == KEY_3 or event.keycode == KEY_Q:
+            _switch_weapon("knife")
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
         aim_pressed = event.pressed
     elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -246,7 +266,7 @@ func _unhandled_input(_event):
     pass
 
 func _touch_button_at(pos):
-    for pair in [[fire_button,"fire"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"],[use_button,"interact"]]:
+    for pair in [[fire_button,"fire"],[weapon_button,"switch"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"],[use_button,"interact"]]:
         var control = pair[0]
         if is_instance_valid(control) and control.visible and control.get_global_rect().has_point(pos):
             return pair[1]
@@ -256,6 +276,9 @@ func _set_touch_action(action,pressed):
     match action:
         "fire":
             fire_pressed = pressed
+        "switch":
+            if pressed:
+                _cycle_weapon()
         "reload":
             if pressed:
                 _reload()
@@ -315,8 +338,65 @@ func _physics_process(delta):
     if is_instance_valid(world):
         world.update_hud()
 
+func _switch_weapon(slot):
+    if not weapon_slots.has(slot) or not is_instance_valid(world) or not world.combat_active:
+        return
+    var next_data: Dictionary = weapon_slots[slot]
+    if str(next_data.get("name","")) == weapon_name:
+        return
+    weapon_ammo[weapon_name] = ammo
+    weapon_reserve[weapon_name] = reserve
+    if is_instance_valid(weapon_model):
+        weapon_model.queue_free()
+    weapon_data = next_data.duplicate(true)
+    weapon_name = str(weapon_data.name)
+    ammo = int(weapon_ammo.get(weapon_name, int(weapon_data.mag)))
+    reserve = int(weapon_reserve.get(weapon_name, int(weapon_data.reserve)))
+    reload_timer = 0.0
+    reload_amount = 0
+    aim_pressed = false
+    is_aiming = false
+    _build_weapon_model()
+    if is_instance_valid(aim_button):
+        aim_button.visible = str(weapon_data.get("kind","")) in ["sniper","dmr"]
+    if is_instance_valid(world):
+        world.update_hud()
+
+func _cycle_weapon():
+    var current = "primary"
+    if weapon_name == str(weapon_slots.get("pistol",{}).get("name","")):
+        current = "pistol"
+    elif weapon_name == str(weapon_slots.get("knife",{}).get("name","")):
+        current = "knife"
+    var order = ["primary","pistol","knife"]
+    _switch_weapon(order[(order.find(current)+1) % order.size()])
+
+func _knife_attack():
+    fire_timer = 0.55
+    var origin = camera.global_position
+    var direction = -camera.global_transform.basis.z
+    var query = PhysicsRayQueryParameters3D.create(origin,origin+direction*2.35)
+    query.exclude = [get_rid()]
+    query.collision_mask = 3
+    query.collide_with_areas = true
+    var hit = get_world_3d().direct_space_state.intersect_ray(query)
+    if hit.is_empty():
+        return
+    var collider = hit.collider
+    var enemy = collider.get_parent() if collider is Area3D else collider
+    if is_instance_valid(enemy) and enemy.has_method("take_damage") and not enemy.dead:
+        var headshot = collider is Area3D and collider.has_meta("head_hitbox")
+        var killed = enemy.take_damage(100 if headshot else 65,headshot)
+        if is_instance_valid(world):
+            world.show_hit_feedback(headshot,killed)
+            if killed:
+                world.register_kill(str(enemy.get_meta("callsign","BOT")),headshot)
+
 func _shoot():
     if fire_timer > 0.0 or reload_timer > 0.0 or not is_instance_valid(world) or not world.combat_active:
+        return
+    if str(weapon_data.get("kind","")) == "knife":
+        _knife_attack()
         return
     if ammo <= 0:
         _reload()
@@ -487,6 +567,7 @@ func _make_mobile_ui():
     # Buttons are visual-only controls; all fingers are routed by _input so
     # movement, aim, jump, sprint and fire can remain active simultaneously.
     fire_button = _make_button("●\nFIRE",Vector2(92,92),Vector2(-108,-104),Color(0.76,0.16,0.12,0.92))
+    weapon_button = _make_button("1 / 2 / 3\nSWAP",Vector2(78,66),Vector2(-510,-18),Color(0.18,0.28,0.34,0.94))
     aim_button = _make_button("◎\nAIM",Vector2(74,74),Vector2(-410,-108),Color(0.12,0.24,0.34,0.94))
     aim_button.visible = str(weapon_data.get("kind","")) == "sniper" or str(weapon_data.get("kind","")) == "dmr"
     use_button = _make_button("E\nUSE",Vector2(64,64),Vector2(-410,-198),Color(0.48,0.32,0.12,0.94))
