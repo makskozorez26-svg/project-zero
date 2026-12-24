@@ -10,17 +10,18 @@ var ammo = 30
 var reserve = 150
 var fire_timer = 0.0
 var reload_timer = 0.0
+var reload_amount = 0
 var joystick_id = -1
 var joystick_origin = Vector2.ZERO
 var joystick_value = Vector2.ZERO
 var look_touch_id = -1
 var last_look = Vector2.ZERO
 var fire_pressed = false
-var reload_pressed = false
-var ui
 var weapon_data = {}
 var weapon_name = "AR-4"
 var weapon_model
+var mobile_ui
+var health_flash = 0.0
 
 func setup(main, data):
     world = main
@@ -37,84 +38,131 @@ func setup(main, data):
     camera = Camera3D.new()
     camera.position = Vector3(0,0.55,0)
     camera.current = true
+    camera.fov = 78.0
     add_child(camera)
     _build_weapon_model()
     _make_mobile_ui()
-    if not InputMap.has_action("move_forward"):
-        _add_actions()
+    _add_actions()
 
 func _add_actions():
-    for action in ["move_forward","move_back","move_left","move_right","fire","reload","jump"]:
-        InputMap.add_action(action)
-    InputMap.action_add_event("move_forward", _key(KEY_W))
-    InputMap.action_add_event("move_back", _key(KEY_S))
-    InputMap.action_add_event("move_left", _key(KEY_A))
-    InputMap.action_add_event("move_right", _key(KEY_D))
-    InputMap.action_add_event("reload", _key(KEY_R))
-    InputMap.action_add_event("jump", _key(KEY_SPACE))
-    InputMap.action_add_event("fire", _mouse())
+    var actions = ["move_forward","move_back","move_left","move_right","fire","reload","jump"]
+    for action in actions:
+        if not InputMap.has_action(action):
+            InputMap.add_action(action)
+    _bind_key("move_forward",KEY_W)
+    _bind_key("move_back",KEY_S)
+    _bind_key("move_left",KEY_A)
+    _bind_key("move_right",KEY_D)
+    _bind_key("reload",KEY_R)
+    _bind_key("jump",KEY_SPACE)
+    if InputMap.action_get_events("fire").is_empty():
+        var mouse = InputEventMouseButton.new()
+        mouse.button_index = MOUSE_BUTTON_LEFT
+        InputMap.action_add_event("fire",mouse)
 
-func _key(k):
-    var event = InputEventKey.new()
-    event.physical_keycode = k
-    return event
+func _bind_key(action,keycode):
+    if InputMap.action_get_events(action).is_empty():
+        var event = InputEventKey.new()
+        event.physical_keycode = keycode
+        InputMap.action_add_event(action,event)
 
-func _mouse():
-    var event = InputEventMouseButton.new()
-    event.button_index = MOUSE_BUTTON_LEFT
-    return event
+func _material(color, metallic = 0.4, roughness = 0.42):
+    var mat = StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.metallic = metallic
+    mat.roughness = roughness
+    return mat
 
 func _build_weapon_model():
     weapon_model = Node3D.new()
-    weapon_model.position = Vector3(0.30, -0.27, -0.58)
+    weapon_model.position = Vector3(0.31,-0.28,-0.58)
     camera.add_child(weapon_model)
-    var kind = str(weapon_data.get("kind", "rifle"))
-    var metal = _mat(Color(0.075,0.09,0.10))
-    var polymer = _mat(Color(0.16,0.18,0.17))
-    var accent = _mat(Color(0.34,0.22,0.12))
-    _weapon_box(Vector3(0,0,0), Vector3(0.13,0.14,0.38), polymer)
-    _weapon_box(Vector3(0,0,-0.28), Vector3(0.055,0.055,0.48 if kind != "pistol" else 0.23), metal)
-    _weapon_box(Vector3(0,-0.13,0.10), Vector3(0.09,0.22,0.12), accent)
-    if kind != "pistol":
-        _weapon_box(Vector3(0,-0.09,-0.10), Vector3(0.09,0.16,0.14), polymer)
-        _weapon_box(Vector3(0,0.10,0.02), Vector3(0.07,0.045,0.28), metal)
-        _weapon_box(Vector3(0.0,0.13,-0.24), Vector3(0.09,0.035,0.13), polymer)
-    if kind == "shotgun":
-        _weapon_box(Vector3(0,-0.04,-0.36), Vector3(0.09,0.07,0.55), metal)
-    if kind == "dmr":
-        _weapon_box(Vector3(0,0.17,-0.12), Vector3(0.10,0.10,0.28), metal)
-        _weapon_box(Vector3(0,0.23,-0.12), Vector3(0.08,0.04,0.18), accent)
+    var kind = str(weapon_data.get("kind","rifle"))
+    var dark = _material(Color(0.055,0.068,0.075),0.72,0.32)
+    var body = _material(Color(0.13,0.16,0.17),0.35,0.52)
+    var grip = _material(Color(0.19,0.16,0.12),0.05,0.88)
+    var steel = _material(Color(0.34,0.38,0.39),0.85,0.24)
+    var bronze = _material(Color(0.36,0.24,0.12),0.58,0.4)
+    _weapon_box(Vector3(0,0,0),Vector3(0.14,0.14,0.36),body)
+    match kind:
+        "pistol":
+            _weapon_box(Vector3(0,0.055,-0.19),Vector3(0.105,0.075,0.30),dark)
+            _weapon_box(Vector3(0,-0.13,0.10),Vector3(0.09,0.23,0.12),grip)
+            _weapon_box(Vector3(0,0.01,-0.39),Vector3(0.045,0.045,0.16),steel)
+            _weapon_box(Vector3(0,0.12,-0.16),Vector3(0.08,0.035,0.08),dark)
+        "revolver":
+            _weapon_cylinder(Vector3(0,0.0,-0.18),0.09,0.17,steel)
+            _weapon_box(Vector3(0,-0.13,0.08),Vector3(0.09,0.23,0.13),grip)
+            _weapon_box(Vector3(0,0.03,-0.39),Vector3(0.055,0.055,0.30),dark)
+            _weapon_box(Vector3(0,0.12,-0.18),Vector3(0.07,0.035,0.1),steel)
+        "shotgun":
+            _weapon_box(Vector3(0,0,-0.36),Vector3(0.06,0.06,0.72),steel)
+            _weapon_box(Vector3(0,-0.08,-0.1),Vector3(0.12,0.13,0.32),grip)
+            _weapon_box(Vector3(0,-0.13,0.13),Vector3(0.11,0.26,0.13),bronze)
+            _weapon_cylinder(Vector3(0,-0.10,-0.33),0.045,0.55,dark)
+            _weapon_box(Vector3(0,0.13,-0.15),Vector3(0.06,0.045,0.35),dark)
+        "dmr","sniper":
+            _weapon_box(Vector3(0,0,-0.35),Vector3(0.065,0.065,0.88),steel)
+            _weapon_box(Vector3(0,0.14,-0.13),Vector3(0.12,0.12,0.32),dark)
+            _weapon_box(Vector3(0,0.21,-0.13),Vector3(0.09,0.045,0.24),bronze)
+            _weapon_box(Vector3(0,-0.12,0.1),Vector3(0.11,0.22,0.14),grip)
+            if kind == "sniper":
+                _weapon_cylinder(Vector3(0,0.20,-0.13),0.065,0.32,steel)
+        "lmg":
+            _weapon_box(Vector3(0,0,-0.34),Vector3(0.075,0.075,0.78),steel)
+            _weapon_box(Vector3(0,-0.17,-0.05),Vector3(0.15,0.28,0.22),dark)
+            _weapon_box(Vector3(0,-0.10,0.12),Vector3(0.12,0.24,0.13),grip)
+            _weapon_box(Vector3(0,0.12,-0.12),Vector3(0.08,0.045,0.32),dark)
+        "smg":
+            _weapon_box(Vector3(0,0,-0.24),Vector3(0.07,0.07,0.50),steel)
+            _weapon_box(Vector3(0,-0.15,-0.05),Vector3(0.08,0.28,0.12),dark)
+            _weapon_box(Vector3(0,0.13,-0.07),Vector3(0.07,0.04,0.24),bronze)
+        "burst":
+            _weapon_box(Vector3(0,0,-0.33),Vector3(0.07,0.07,0.68),steel)
+            _weapon_box(Vector3(0,-0.15,0.09),Vector3(0.10,0.25,0.14),grip)
+            _weapon_box(Vector3(0,0.12,-0.10),Vector3(0.08,0.045,0.25),dark)
+        _:
+            _weapon_box(Vector3(0,0,-0.31),Vector3(0.07,0.07,0.66),steel)
+            _weapon_box(Vector3(0,-0.13,0.1),Vector3(0.10,0.24,0.14),grip)
+            _weapon_box(Vector3(0,0.12,-0.12),Vector3(0.07,0.045,0.27),dark)
+            _weapon_box(Vector3(0,-0.08,-0.12),Vector3(0.08,0.17,0.14),body)
+    _weapon_box(Vector3(0,0.09,0.04),Vector3(0.04,0.035,0.11),bronze)
 
-func _mat(color):
-    var m = StandardMaterial3D.new()
-    m.albedo_color = color
-    m.metallic = 0.55
-    m.roughness = 0.42
-    return m
-
-func _weapon_box(pos, size, material):
+func _weapon_box(pos,size,mat):
     var mesh = MeshInstance3D.new()
     var box = BoxMesh.new()
     box.size = size
     mesh.mesh = box
     mesh.position = pos
-    mesh.material_override = material
+    mesh.material_override = mat
     weapon_model.add_child(mesh)
 
-func _unhandled_input(event):
+func _weapon_cylinder(pos,radius,height,mat):
+    var mesh = MeshInstance3D.new()
+    var cyl = CylinderMesh.new()
+    cyl.top_radius = radius
+    cyl.bottom_radius = radius
+    cyl.height = height
+    mesh.mesh = cyl
+    mesh.position = pos
+    mesh.rotation.x = PI/2.0
+    mesh.material_override = mat
+    weapon_model.add_child(mesh)
+
+func _input(event):
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         yaw -= event.relative.x * 0.0022
-        pitch = clamp(pitch - event.relative.y * 0.0022, -1.35, 1.35)
+        pitch = clampf(pitch - event.relative.y * 0.0022,-1.35,1.35)
     if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     if event is InputEventScreenTouch:
         var viewport_size = get_viewport().get_visible_rect().size
         if event.pressed:
-            if event.position.x < viewport_size.x * 0.42 and joystick_id == -1:
+            if event.position.x < viewport_size.x * 0.40 and joystick_id == -1:
                 joystick_id = event.index
                 joystick_origin = event.position
                 joystick_value = Vector2.ZERO
-            elif event.position.x >= viewport_size.x * 0.42 and look_touch_id == -1:
+            elif event.position.x >= viewport_size.x * 0.40 and event.position.y < viewport_size.y * 0.70 and look_touch_id == -1:
                 look_touch_id = event.index
                 last_look = event.position
         else:
@@ -125,25 +173,28 @@ func _unhandled_input(event):
                 look_touch_id = -1
     elif event is InputEventScreenDrag:
         if event.index == joystick_id:
-            joystick_value = ((event.position - joystick_origin) / 65.0).limit_length(1.0)
+            joystick_value = ((event.position - joystick_origin) / 68.0).limit_length(1.0)
         elif event.index == look_touch_id:
             var delta = event.position - last_look
             yaw -= delta.x * 0.004
-            pitch = clamp(pitch - delta.y * 0.004, -1.35, 1.35)
+            pitch = clampf(pitch - delta.y * 0.004,-1.35,1.35)
             last_look = event.position
 
 func _physics_process(delta):
     rotation.y = yaw
     camera.rotation.x = pitch
-    fire_timer = max(0.0, fire_timer - delta)
-    reload_timer = max(0.0, reload_timer - delta)
-    if reload_pressed or Input.is_action_just_pressed("reload"):
-        _reload()
-        reload_pressed = false
-    var input_vector = Vector2(Input.get_action_strength("move_right") - Input.get_action_strength("move_left"), Input.get_action_strength("move_back") - Input.get_action_strength("move_forward"))
+    fire_timer = maxf(0.0,fire_timer-delta)
+    if reload_timer > 0.0:
+        reload_timer = maxf(0.0,reload_timer-delta)
+        if reload_timer <= 0.0:
+            var loaded = min(reload_amount,reserve)
+            ammo += loaded
+            reserve -= loaded
+            reload_amount = 0
+    var input_vector = Vector2(Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),Input.get_action_strength("move_back") - Input.get_action_strength("move_forward"))
     if joystick_value.length() > 0.08:
         input_vector = joystick_value
-    var direction = (transform.basis * Vector3(input_vector.x, 0, input_vector.y)).normalized()
+    var direction = (transform.basis * Vector3(input_vector.x,0,input_vector.y)).normalized()
     velocity.x = direction.x * speed
     velocity.z = direction.z * speed
     if not is_on_floor():
@@ -153,81 +204,140 @@ func _physics_process(delta):
     if Input.is_action_just_pressed("jump") and is_on_floor():
         velocity.y = 6.0
     move_and_slide()
+    if Input.is_action_just_pressed("reload"):
+        _reload()
     if fire_pressed or Input.is_action_pressed("fire"):
         _shoot()
     if is_instance_valid(world):
         world.update_hud()
 
 func _shoot():
-    if fire_timer > 0.0 or reload_timer > 0.0 or ammo <= 0:
-        if ammo <= 0:
-            _reload()
+    if fire_timer > 0.0 or reload_timer > 0.0:
+        return
+    if ammo <= 0:
+        _reload()
         return
     ammo -= 1
     fire_timer = float(weapon_data.rate)
-    var pellets = int(weapon_data.pellets)
-    for i in range(pellets):
+    _eject_casing()
+    var muzzle = camera.global_position + (-camera.global_transform.basis.z * 0.75) + camera.global_transform.basis.x * 0.20
+    for i in range(int(weapon_data.pellets)):
         var spread = float(weapon_data.spread)
         var direction = -camera.global_transform.basis.z
-        direction += camera.global_transform.basis.x * randf_range(-spread, spread)
-        direction += camera.global_transform.basis.y * randf_range(-spread, spread)
-        var ray_start = camera.global_position
-        var ray_end = ray_start + direction.normalized() * 100.0
-        var query = PhysicsRayQueryParameters3D.create(ray_start, ray_end)
+        direction += camera.global_transform.basis.x * randf_range(-spread,spread)
+        direction += camera.global_transform.basis.y * randf_range(-spread,spread)
+        var ray_end = camera.global_position + direction.normalized() * 120.0
+        var query = PhysicsRayQueryParameters3D.create(camera.global_position,ray_end)
         query.exclude = [self]
+        query.collision_mask = 3
         var hit = get_world_3d().direct_space_state.intersect_ray(query)
-        if not hit.is_empty() and hit.collider.has_method("take_damage"):
-            hit.collider.take_damage(int(weapon_data.damage))
+        if not hit.is_empty():
+            var collider = hit.collider
+            var enemy = collider.get_parent() if collider is Area3D else collider
+            var is_headshot = collider is Area3D and collider.has_meta("head_hitbox")
+            if is_instance_valid(enemy) and enemy.has_method("take_damage"):
+                var damage = int(weapon_data.damage)
+                if is_headshot:
+                    damage = int(round(float(damage) * float(weapon_data.head_mult)))
+                var killed = enemy.take_damage(damage,is_headshot)
+                if is_instance_valid(world):
+                    world.show_hit_feedback(is_headshot,killed)
+    _muzzle_flash(muzzle)
     if is_instance_valid(weapon_model):
-        weapon_model.position.z = -0.51
+        weapon_model.position.z = -0.49
         var tween = create_tween()
-        tween.tween_property(weapon_model, "position:z", -0.58, 0.09)
+        tween.tween_property(weapon_model,"position:z",-0.58,0.10)
+
+func _muzzle_flash(pos):
+    var flash = OmniLight3D.new()
+    flash.light_color = Color(1.0,0.62,0.22)
+    flash.light_energy = 2.0
+    flash.omni_range = 3.0
+    flash.position = camera.to_local(pos)
+    camera.add_child(flash)
+    var timer = get_tree().create_timer(0.055)
+    timer.timeout.connect(flash.queue_free)
+
+func _eject_casing():
+    var casing = RigidBody3D.new()
+    casing.mass = 0.025
+    casing.gravity_scale = 1.0
+    var mesh = MeshInstance3D.new()
+    var cylinder = CylinderMesh.new()
+    cylinder.top_radius = 0.012
+    cylinder.bottom_radius = 0.012
+    cylinder.height = 0.055
+    mesh.mesh = cylinder
+    var brass = StandardMaterial3D.new()
+    brass.albedo_color = Color(0.78,0.52,0.16)
+    brass.metallic = 0.85
+    brass.roughness = 0.25
+    mesh.material_override = brass
+    casing.add_child(mesh)
+    var shape = CollisionShape3D.new()
+    var sphere = SphereShape3D.new()
+    sphere.radius = 0.025
+    shape.shape = sphere
+    casing.add_child(shape)
+    world.world_root.add_child(casing)
+    casing.global_position = camera.global_position + camera.global_transform.basis.x * 0.28 - camera.global_transform.basis.z * 0.35
+    var impulse = camera.global_transform.basis.x * randf_range(1.1,1.8) + Vector3.UP * randf_range(1.0,1.6) - camera.global_transform.basis.z * 0.3
+    casing.apply_central_impulse(impulse)
+    casing.apply_torque_impulse(Vector3(randf(),randf(),randf()) * 0.08)
+    get_tree().create_timer(4.0).timeout.connect(casing.queue_free)
 
 func _reload():
     if reload_timer > 0.0 or ammo >= int(weapon_data.mag) or reserve <= 0:
         return
-    var reload_amount = min(int(weapon_data.mag) - ammo, reserve)
+    reload_amount = int(weapon_data.mag) - ammo
     reload_timer = float(weapon_data.reload)
-    await get_tree().create_timer(reload_timer).timeout
-    if not is_inside_tree():
-        return
-    ammo += reload_amount
-    reserve -= reload_amount
-    reload_timer = 0.0
+
+func take_enemy_damage(amount):
+    health = maxi(0,health-amount)
+    if health <= 0:
+        health = 100
+        global_position = Vector3(0,1,16)
+    if is_instance_valid(world):
+        world.update_hud()
 
 func _make_mobile_ui():
-    ui = Control.new()
-    ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(ui)
-    var fire_button = Button.new()
-    fire_button.text = "FIRE"
-    fire_button.size = Vector2(100,70)
-    fire_button.position = Vector2(-125,-105)
-    fire_button.anchor_left = 1
-    fire_button.anchor_top = 1
-    fire_button.anchor_right = 1
-    fire_button.anchor_bottom = 1
-    fire_button.modulate = Color(1,0.35,0.25,0.85)
+    mobile_ui = Control.new()
+    mobile_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    mobile_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    camera.add_child(mobile_ui)
+    var fire_button = _make_button("FIRE",Vector2(112,88),Vector2(-132,-112),Color(0.85,0.18,0.12,0.92))
     fire_button.button_down.connect(func(): fire_pressed = true)
     fire_button.button_up.connect(func(): fire_pressed = false)
-    ui.add_child(fire_button)
-    var reload_button = Button.new()
-    reload_button.text = "RELOAD"
-    reload_button.size = Vector2(92,52)
-    reload_button.position = Vector2(-235,-95)
-    reload_button.anchor_left = 1
-    reload_button.anchor_top = 1
-    reload_button.anchor_right = 1
-    reload_button.anchor_bottom = 1
-    reload_button.modulate = Color(0.8,0.8,0.8,0.85)
-    reload_button.pressed.connect(func(): reload_pressed = true)
-    ui.add_child(reload_button)
+    var reload_button = _make_button("RELOAD",Vector2(104,62),Vector2(-258,-112),Color(0.18,0.28,0.34,0.94))
+    reload_button.pressed.connect(_reload)
+    var jump_button = _make_button("JUMP",Vector2(88,62),Vector2(-150,-220),Color(0.19,0.35,0.28,0.94))
+    jump_button.pressed.connect(_jump)
+    var sprint_button = _make_button("SPRINT",Vector2(100,58),Vector2(28,-112),Color(0.20,0.28,0.34,0.88))
+    sprint_button.button_down.connect(func(): speed = 7.6)
+    sprint_button.button_up.connect(func(): speed = 5.2)
     var hint = Label.new()
     hint.text = "LEFT: MOVE     RIGHT: LOOK"
     hint.position = Vector2(18,-35)
     hint.anchor_top = 1
     hint.anchor_bottom = 1
-    hint.add_theme_font_size_override("font_size", 13)
-    hint.modulate = Color(0.8,0.9,1,0.65)
-    ui.add_child(hint)
+    hint.add_theme_font_size_override("font_size",13)
+    hint.modulate = Color(0.8,0.9,1,0.62)
+    mobile_ui.add_child(hint)
+
+func _make_button(label_text,button_size,offset,tint):
+    var button = Button.new()
+    button.text = label_text
+    button.size = button_size
+    button.position = offset
+    button.anchor_left = 1
+    button.anchor_top = 1
+    button.anchor_right = 1
+    button.anchor_bottom = 1
+    button.modulate = tint
+    button.add_theme_font_size_override("font_size",16)
+    mobile_ui.add_child(button)
+    return button
+
+func _jump():
+    if is_on_floor():
+        velocity.y = 6.0

@@ -4,14 +4,17 @@ const PlayerScript = preload("res://scripts/player.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 
 const WEAPONS = {
-    "Pistol": {"name":"M9 Pistol", "price":0, "damage":28, "mag":15, "reserve":90, "rate":0.28, "pellets":1, "spread":0.008, "reload":1.1, "kind":"pistol"},
-    "Rifle": {"name":"AR-4 Assault Rifle", "price":0, "damage":24, "mag":30, "reserve":150, "rate":0.095, "pellets":1, "spread":0.014, "reload":1.55, "kind":"rifle"},
-    "SMG": {"name":"Viper SMG", "price":650, "damage":17, "mag":36, "reserve":180, "rate":0.065, "pellets":1, "spread":0.025, "reload":1.35, "kind":"smg"},
-    "Shotgun": {"name":"Breach-12", "price":900, "damage":14, "mag":8, "reserve":48, "rate":0.72, "pellets":8, "spread":0.075, "reload":1.8, "kind":"shotgun"},
-    "DMR": {"name":"M- marksman rifle", "price":1200, "damage":78, "mag":10, "reserve":60, "rate":0.62, "pellets":1, "spread":0.002, "reload":1.7, "kind":"dmr"},
-    "LMG": {"name":"Atlas LMG", "price":1800, "damage":22, "mag":60, "reserve":240, "rate":0.085, "pellets":1, "spread":0.022, "reload":2.4, "kind":"lmg"}
+    "Pistol": {"name":"M9 Tactical", "price":0, "damage":28, "mag":15, "reserve":90, "rate":0.28, "pellets":1, "spread":0.008, "reload":1.1, "kind":"pistol", "head_mult":2.5},
+    "Rifle": {"name":"AR-4 Carbine", "price":0, "damage":25, "mag":30, "reserve":180, "rate":0.105, "pellets":1, "spread":0.012, "reload":1.55, "kind":"rifle", "head_mult":2.4},
+    "SMG": {"name":"Viper-9 SMG", "price":650, "damage":18, "mag":36, "reserve":180, "rate":0.068, "pellets":1, "spread":0.023, "reload":1.35, "kind":"smg", "head_mult":2.2},
+    "Shotgun": {"name":"Breach-12", "price":900, "damage":13, "mag":8, "reserve":56, "rate":0.72, "pellets":9, "spread":0.065, "reload":1.8, "kind":"shotgun", "head_mult":1.8},
+    "DMR": {"name":"M- marksman", "price":1250, "damage":76, "mag":10, "reserve":60, "rate":0.62, "pellets":1, "spread":0.002, "reload":1.7, "kind":"dmr", "head_mult":2.5},
+    "LMG": {"name":"Atlas LMG", "price":1800, "damage":23, "mag":60, "reserve":240, "rate":0.085, "pellets":1, "spread":0.019, "reload":2.45, "kind":"lmg", "head_mult":2.2},
+    "Burst": {"name":"Kestrel-3 Burst", "price":1450, "damage":31, "mag":27, "reserve":162, "rate":0.16, "pellets":1, "spread":0.009, "reload":1.6, "kind":"burst", "head_mult":2.4},
+    "Revolver": {"name":"R-44 Revolver", "price":1100, "damage":62, "mag":6, "reserve":48, "rate":0.48, "pellets":1, "spread":0.004, "reload":1.9, "kind":"revolver", "head_mult":2.6},
+    "Sniper": {"name":"Longshot .308", "price":2300, "damage":115, "mag":5, "reserve":35, "rate":1.0, "pellets":1, "spread":0.0005, "reload":2.2, "kind":"sniper", "head_mult":3.0}
 }
-const MAPS = ["DOCKS", "INDUSTRIAL", "NIGHT CITY"]
+const MAPS = ["HARBOR 09", "BLACKSITE", "NEON DISTRICT"]
 var credits = 500
 var owned = ["Pistol", "Rifle"]
 var selected_weapon = "Rifle"
@@ -22,9 +25,13 @@ var menu_layer
 var menu_root
 var status_label
 var ammo_label
+var health_bar
+var health_text
 var enemies_left = 0
-var game_started = false
 var world_root
+var shop_detail
+var hitmarker
+var hitmarker_timer = 0.0
 
 func _ready():
     _load_save()
@@ -36,31 +43,34 @@ func _load_save():
         credits = int(cfg.get_value("profile", "credits", 500))
         owned = cfg.get_value("profile", "owned", ["Pistol", "Rifle"])
         selected_weapon = str(cfg.get_value("profile", "weapon", "Rifle"))
+        selected_map = int(cfg.get_value("profile", "map", 0))
         if not owned.has(selected_weapon):
             selected_weapon = "Rifle"
+        selected_map = clampi(selected_map, 0, MAPS.size() - 1)
 
 func _save():
     var cfg = ConfigFile.new()
     cfg.set_value("profile", "credits", credits)
     cfg.set_value("profile", "owned", owned)
     cfg.set_value("profile", "weapon", selected_weapon)
+    cfg.set_value("profile", "map", selected_map)
     cfg.save("user://project_zero.cfg")
 
 func _show_loading_then_menu():
     menu_layer = CanvasLayer.new()
     add_child(menu_layer)
     var bg = ColorRect.new()
-    bg.color = Color(0.018, 0.027, 0.038)
+    bg.color = Color(0.012, 0.019, 0.029)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_layer.add_child(bg)
     var label = Label.new()
-    label.text = "PROJECT ZERO\n\nINITIALIZING SYSTEMS..."
+    label.text = "PROJECT ZERO\n\nDEPLOYING INTO THEATER..."
     label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    label.position = Vector2(-210, -65)
-    label.size = Vector2(420, 130)
+    label.position = Vector2(-260, -75)
+    label.size = Vector2(520, 150)
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     label.add_theme_font_size_override("font_size", 30)
-    label.add_theme_color_override("font_color", Color(0.72, 0.88, 0.94))
+    label.add_theme_color_override("font_color", Color(0.76, 0.9, 0.95))
     bg.add_child(label)
     await get_tree().create_timer(1.0).timeout
     if is_instance_valid(menu_layer):
@@ -77,120 +87,216 @@ func _make_menu_base(subtitle):
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_layer.add_child(bg)
     var stripe = ColorRect.new()
-    stripe.color = Color(0.72, 0.22, 0.12)
-    stripe.position = Vector2(0, 0)
-    stripe.size = Vector2(12, 720)
+    stripe.color = Color(0.86, 0.25, 0.13)
+    stripe.size = Vector2(7, 720)
     bg.add_child(stripe)
     var title = Label.new()
     title.text = "PROJECT ZERO"
-    title.position = Vector2(72, 58)
+    title.position = Vector2(66, 42)
     title.size = Vector2(700, 70)
     title.add_theme_font_size_override("font_size", 46)
-    title.add_theme_color_override("font_color", Color(0.88, 0.93, 0.96))
+    title.add_theme_color_override("font_color", Color(0.9, 0.95, 0.98))
     bg.add_child(title)
     var sub = Label.new()
     sub.text = subtitle
-    sub.position = Vector2(76, 128)
-    sub.size = Vector2(800, 36)
-    sub.add_theme_font_size_override("font_size", 17)
-    sub.add_theme_color_override("font_color", Color(0.85, 0.34, 0.22))
+    sub.position = Vector2(71, 112)
+    sub.size = Vector2(850, 32)
+    sub.add_theme_font_size_override("font_size", 16)
+    sub.add_theme_color_override("font_color", Color(0.92, 0.36, 0.22))
     bg.add_child(sub)
     var info = Label.new()
-    info.text = "CREDITS  %d" % credits
-    info.position = Vector2(930, 76)
+    info.text = "◈  %d CR" % credits
+    info.position = Vector2(930, 62)
     info.size = Vector2(270, 42)
     info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    info.add_theme_font_size_override("font_size", 22)
-    info.add_theme_color_override("font_color", Color(0.95, 0.72, 0.32))
+    info.add_theme_font_size_override("font_size", 23)
+    info.add_theme_color_override("font_color", Color(1.0, 0.76, 0.32))
     bg.add_child(info)
     menu_root = VBoxContainer.new()
-    menu_root.position = Vector2(80, 225)
-    menu_root.size = Vector2(540, 420)
-    menu_root.add_theme_constant_override("separation", 14)
+    menu_root.position = Vector2(76, 205)
+    menu_root.size = Vector2(510, 440)
+    menu_root.add_theme_constant_override("separation", 13)
     bg.add_child(menu_root)
     return bg
 
 func _add_menu_button(label_text, callback):
     var b = Button.new()
     b.text = label_text
-    b.custom_minimum_size = Vector2(500, 62)
-    b.add_theme_font_size_override("font_size", 22)
+    b.custom_minimum_size = Vector2(480, 62)
+    b.add_theme_font_size_override("font_size", 21)
     b.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
     b.pressed.connect(callback)
     menu_root.add_child(b)
     return b
 
 func _show_main_menu():
-    _make_menu_base("TACTICAL FIRST-PERSON EXPERIENCE  /  BUILD 0.2")
-    _add_menu_button("НАЧАТЬ ОПЕРАЦИЮ", _start_game)
-    _add_menu_button("ОРУЖЕЙНАЯ / МАГАЗИН", _show_shop)
-    _add_menu_button("ВЫБРАТЬ ЛОКАЦИЮ: " + MAPS[selected_map], _cycle_map)
-    _add_menu_button("ВЫХОД В МЕНЮ", _show_main_menu)
+    _make_menu_base("TACTICAL FPS  /  FIELD OPERATIONS")
+    _add_menu_button("DEPLOY  /  НАЧАТЬ ОПЕРАЦИЮ", _start_game)
+    _add_menu_button("АРСЕНАЛ  /  МАГАЗИН", _show_shop)
+    _add_menu_button("ЛОКАЦИЯ: " + MAPS[selected_map], _cycle_map)
     var desc = Label.new()
-    desc.text = "Выбранное оружие: %s\nЗачисти сектор и получай награду за каждого противника." % WEAPONS[selected_weapon].name
-    desc.position = Vector2(690, 260)
-    desc.size = Vector2(500, 150)
-    desc.add_theme_font_size_override("font_size", 22)
-    desc.add_theme_color_override("font_color", Color(0.65, 0.75, 0.8))
+    desc.text = "CURRENT LOADOUT\n%s\n\nЗачищай сектор. За каждого противника начисляется 100 CR.\nПопадание в голову наносит критический урон." % WEAPONS[selected_weapon].name
+    desc.position = Vector2(690, 235)
+    desc.size = Vector2(500, 220)
+    desc.add_theme_font_size_override("font_size", 21)
+    desc.add_theme_color_override("font_color", Color(0.68, 0.79, 0.84))
     menu_layer.add_child(desc)
+    var version = Label.new()
+    version.text = "FIELD TEST BUILD 0.3  •  MULTI-TOUCH COMBAT"
+    version.position = Vector2(72, 675)
+    version.add_theme_font_size_override("font_size", 12)
+    version.add_theme_color_override("font_color", Color(0.35, 0.44, 0.5))
+    menu_layer.add_child(version)
 
 func _cycle_map():
     selected_map = (selected_map + 1) % MAPS.size()
+    _save()
     _show_main_menu()
 
 func _show_shop():
-    _make_menu_base("ARMORY  /  SELECT OR PURCHASE YOUR LOADOUT")
-    var note = Label.new()
-    note.text = "Выбери оружие. Купленное оружие сохраняется между запусками."
-    note.position = Vector2(700, 195)
-    note.size = Vector2(490, 65)
-    note.add_theme_font_size_override("font_size", 18)
-    note.add_theme_color_override("font_color", Color(0.65, 0.76, 0.82))
-    menu_layer.add_child(note)
-    var list = VBoxContainer.new()
-    list.position = Vector2(80, 210)
-    list.size = Vector2(590, 445)
-    list.add_theme_constant_override("separation", 7)
+    _make_menu_base("ARMORY  /  WEAPON SYSTEMS")
+    var list = ScrollContainer.new()
+    list.position = Vector2(70, 180)
+    list.size = Vector2(660, 485)
     menu_layer.add_child(list)
+    var rows = VBoxContainer.new()
+    rows.custom_minimum_size = Vector2(625, 0)
+    rows.add_theme_constant_override("separation", 8)
+    list.add_child(rows)
     for id in WEAPONS.keys():
         var data = WEAPONS[id]
         var owned_now = owned.has(id)
-        var text_line = "%s   |   DMG %d   |   MAG %d   |   %s" % [data.name, data.damage, data.mag, "EQUIPPED" if selected_weapon == id else ("OWNED" if owned_now else str(data.price) + " CR")]
-        var b = Button.new()
-        b.text = text_line
-        b.custom_minimum_size = Vector2(570, 54)
-        b.add_theme_font_size_override("font_size", 16)
-        b.pressed.connect(func(): _choose_weapon(id))
-        list.add_child(b)
+        var row = HBoxContainer.new()
+        row.custom_minimum_size = Vector2(610, 74)
+        row.add_theme_constant_override("separation", 12)
+        rows.add_child(row)
+        var icon = Control.new()
+        icon.custom_minimum_size = Vector2(104, 62)
+        icon.set_script(preload("res://scripts/weapon_icon.gd"))
+        icon.set("weapon_kind", str(data.kind))
+        row.add_child(icon)
+        var details = VBoxContainer.new()
+        details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(details)
+        var title = Label.new()
+        title.text = data.name
+        title.add_theme_font_size_override("font_size", 17)
+        title.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
+        details.add_child(title)
+        var stats = Label.new()
+        stats.text = "DMG %d   MAG %d   RATE %.2f" % [data.damage, data.mag, data.rate]
+        stats.add_theme_font_size_override("font_size", 12)
+        stats.add_theme_color_override("font_color", Color(0.57, 0.68, 0.73))
+        details.add_child(stats)
+        var action = Button.new()
+        if selected_weapon == id:
+            action.text = "EQUIPPED"
+            action.disabled = true
+        elif owned_now:
+            action.text = "EQUIP"
+        else:
+            action.text = "%d CR" % int(data.price)
+            action.disabled = credits < int(data.price)
+        action.custom_minimum_size = Vector2(112, 52)
+        action.pressed.connect(_choose_weapon.bind(id))
+        row.add_child(action)
+    var detail = Label.new()
+    detail.text = "Выбирай оружие под дистанцию и стиль боя. Каждая модель имеет собственную геометрию, темп стрельбы и магазин."
+    detail.position = Vector2(770, 220)
+    detail.size = Vector2(400, 150)
+    detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    detail.add_theme_font_size_override("font_size", 19)
+    detail.add_theme_color_override("font_color", Color(0.65, 0.76, 0.82))
+    menu_layer.add_child(detail)
     var back = Button.new()
     back.text = "НАЗАД"
-    back.position = Vector2(760, 570)
-    back.size = Vector2(300, 58)
+    back.position = Vector2(830, 570)
+    back.size = Vector2(260, 58)
     back.pressed.connect(_show_main_menu)
     menu_layer.add_child(back)
 
 func _choose_weapon(id):
     if owned.has(id):
         selected_weapon = id
-        _save()
-        _show_shop()
-        return
-    var price = int(WEAPONS[id].price)
-    if credits >= price:
+    else:
+        var price = int(WEAPONS[id].price)
+        if credits < price:
+            return
         credits -= price
         owned.append(id)
         selected_weapon = id
-        _save()
-        _show_shop()
+    _save()
+    _show_shop()
 
 func _start_game():
     menu_layer.visible = false
-    game_started = true
     _build_level()
     _spawn_player()
     _spawn_enemies()
     _build_hud()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _mat(color, roughness = 0.8, metallic = 0.0, emission = Color.BLACK):
+    var mat = StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = roughness
+    mat.metallic = metallic
+    if emission != Color.BLACK:
+        mat.emission_enabled = true
+        mat.emission = emission
+        mat.emission_energy_multiplier = 1.6
+    return mat
+
+func _box(n, pos, size, color, solid = true, roughness = 0.82, metallic = 0.0):
+    var parent = StaticBody3D.new() if solid else Node3D.new()
+    parent.name = n
+    parent.position = pos
+    var mesh = MeshInstance3D.new()
+    var box = BoxMesh.new()
+    box.size = size
+    mesh.mesh = box
+    mesh.material_override = _mat(color, roughness, metallic)
+    parent.add_child(mesh)
+    if solid:
+        var shape = CollisionShape3D.new()
+        var collision = BoxShape3D.new()
+        collision.size = size
+        shape.shape = collision
+        parent.add_child(shape)
+    world_root.add_child(parent)
+    return parent
+
+func _cylinder(n, pos, radius, height, color, solid = false):
+    var parent = StaticBody3D.new() if solid else Node3D.new()
+    parent.name = n
+    parent.position = pos
+    var mesh = MeshInstance3D.new()
+    var cyl = CylinderMesh.new()
+    cyl.top_radius = radius
+    cyl.bottom_radius = radius
+    cyl.height = height
+    mesh.mesh = cyl
+    mesh.material_override = _mat(color, 0.48, 0.45)
+    parent.add_child(mesh)
+    if solid:
+        var shape = CollisionShape3D.new()
+        var collision = CylinderShape3D.new()
+        collision.radius = radius
+        collision.height = height
+        shape.shape = collision
+        parent.add_child(shape)
+    world_root.add_child(parent)
+    return parent
+
+func _light(pos, color, energy, radius):
+    var light = OmniLight3D.new()
+    light.position = pos
+    light.light_color = color
+    light.light_energy = energy
+    light.omni_range = radius
+    light.shadow_enabled = true
+    world_root.add_child(light)
+    return light
 
 func _build_level():
     world_root = Node3D.new()
@@ -200,120 +306,207 @@ func _build_level():
     var env = Environment.new()
     env.background_mode = Environment.BG_SKY
     env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
+    var sky_mat = ProceduralSkyMaterial.new()
+    if selected_map == 2:
+        sky_mat.sky_top_color = Color(0.012, 0.025, 0.09)
+        sky_mat.sky_horizon_color = Color(0.18, 0.055, 0.09)
+        sky_mat.ground_bottom_color = Color(0.015, 0.018, 0.03)
+        sky_mat.ground_horizon_color = Color(0.07, 0.035, 0.06)
+    else:
+        sky_mat.sky_top_color = Color(0.09, 0.16, 0.23)
+        sky_mat.sky_horizon_color = Color(0.38, 0.42, 0.42)
+    env.sky.sky_material = sky_mat
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.42, 0.48, 0.55)
+    env.ambient_light_color = Color(0.42, 0.48, 0.55) if selected_map != 2 else Color(0.22, 0.25, 0.48)
     env.ambient_light_energy = 0.65
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.34, 0.39, 0.42) if selected_map != 2 else Color(0.075, 0.045, 0.10)
+    env.fog_density = 0.008 if selected_map != 2 else 0.018
     env_node.environment = env
     world_root.add_child(env_node)
     var sun = DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -28, 0)
-    sun.light_energy = 1.15
+    sun.light_energy = 1.15 if selected_map != 2 else 0.18
+    sun.light_color = Color(0.82, 0.88, 1.0) if selected_map != 2 else Color(0.38, 0.42, 1.0)
     sun.shadow_enabled = true
     world_root.add_child(sun)
-    var floor_color = [Color(0.20,0.22,0.23), Color(0.17,0.19,0.18), Color(0.075,0.09,0.13)][selected_map]
-    _box("Ground", Vector3(0,-0.25,0), Vector3(42,0.5,42), floor_color)
+    var ground = Color(0.17,0.20,0.21) if selected_map == 0 else (Color(0.13,0.15,0.15) if selected_map == 1 else Color(0.045,0.052,0.075))
+    _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(46,0.6,46), ground, true, 0.96)
     for side in [-1, 1]:
-        _box("Boundary", Vector3(side * 21, 2, 0), Vector3(0.5,4,42), Color(0.12,0.15,0.17))
-        _box("Boundary", Vector3(0, 2, side * 21), Vector3(42,4,0.5), Color(0.12,0.15,0.17))
-    if selected_map == 0:
-        for i in range(4):
-            _box("Shipping container", Vector3(-12 + i * 8, 1.25, -7 if i % 2 == 0 else 8), Vector3(5,2.5,7), Color(0.24 + i * 0.025,0.29,0.30))
-        _box("Dock office", Vector3(0,2,-16), Vector3(10,4,3), Color(0.28,0.30,0.31))
-        for x in [-16,-8,0,8,16]:
-            _box("Cargo barrier", Vector3(x,0.8,1), Vector3(3,1.6,0.8), Color(0.35,0.31,0.22))
-    elif selected_map == 1:
-        for x in [-14,-7,0,7,14]:
-            _box("Factory pillar", Vector3(x,3,-8), Vector3(0.8,6,0.8), Color(0.25,0.28,0.29))
-            _box("Factory machine", Vector3(x,1.1,7), Vector3(3.2,2.2,4.0), Color(0.22,0.25,0.25))
-        _box("Assembly line", Vector3(0,0.8,-1), Vector3(15,1.6,2), Color(0.32,0.30,0.24))
-        _box("Rear wall", Vector3(0,3,-19), Vector3(40,6,0.6), Color(0.18,0.20,0.21))
-    else:
-        for x in [-15,-5,5,15]:
-            _box("Urban building", Vector3(x,3,-12), Vector3(5,6,8), Color(0.12,0.15,0.20))
-            _box("Street cover", Vector3(x,0.8,5), Vector3(3.5,1.6,2), Color(0.18,0.20,0.24))
-        for x in [-12,0,12]:
-            var lamp = OmniLight3D.new()
-            lamp.position = Vector3(x,4,0)
-            lamp.light_color = Color(0.25,0.55,1.0)
-            lamp.light_energy = 2.2
-            lamp.omni_range = 12
-            world_root.add_child(lamp)
-        _box("Road divider", Vector3(0,0.5,0), Vector3(1,1,38), Color(0.28,0.29,0.30))
-    for x in [-16,-8,0,8,16]:
-        _box("Overhead beam", Vector3(x,5,0), Vector3(0.18,0.18,38), Color(0.07,0.09,0.10))
+        _box("Perimeter wall", Vector3(side * 23,2,0), Vector3(0.6,4,46), Color(0.11,0.14,0.16), true)
+        _box("Perimeter wall", Vector3(0,2,side * 23), Vector3(46,4,0.6), Color(0.11,0.14,0.16), true)
+    _build_harbor() if selected_map == 0 else (_build_blacksite() if selected_map == 1 else _build_neon())
+    _add_scatter_details()
 
-func _box(n, pos, size, color):
-    var body = StaticBody3D.new()
-    body.name = n
-    body.position = pos
-    var mesh = MeshInstance3D.new()
-    var box = BoxMesh.new()
-    box.size = size
-    mesh.mesh = box
-    var mat = StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = 0.88
-    mesh.material_override = mat
-    body.add_child(mesh)
-    var shape = CollisionShape3D.new()
-    var collision = BoxShape3D.new()
-    collision.size = size
-    shape.shape = collision
-    body.add_child(shape)
-    world_root.add_child(body)
+func _build_harbor():
+    var container_colors = [Color(0.42,0.13,0.09), Color(0.10,0.25,0.31), Color(0.37,0.34,0.20), Color(0.16,0.28,0.22)]
+    for i in range(6):
+        var x = -17.0 + float(i % 3) * 17.0
+        var z = -13.0 + float(i / 3) * 22.0
+        var c = container_colors[i % container_colors.size()]
+        _box("Freight container", Vector3(x,1.35,z), Vector3(7.5,2.7,8), c, true, 0.66, 0.25)
+        for rib in range(1,8):
+            _box("Container rib", Vector3(x - 3.45 + rib * 0.88,1.35,z - 4.04), Vector3(0.07,2.48,0.08), c.lightened(0.18), false)
+        _box("Container door", Vector3(x,1.35,z + 4.06), Vector3(6.7,2.45,0.07), c.darkened(0.25), false)
+        for side in [-1,1]:
+            _box("Door locking bar", Vector3(x + side * 2.5,1.35,z + 4.13), Vector3(0.08,2.3,0.08), Color(0.55,0.57,0.54), false, 0.4, 0.7)
+    _box("Harbor warehouse", Vector3(0,3,-20), Vector3(20,6,3), Color(0.25,0.28,0.29), true)
+    _box("Warehouse roof", Vector3(0,6.2,-20), Vector3(21,0.4,4), Color(0.12,0.15,0.17), true, 0.55, 0.3)
+    _box("Loading dock", Vector3(0,0.65,-17.4), Vector3(15,1.3,2), Color(0.34,0.34,0.31), true)
+    for x in [-18,-9,0,9,18]:
+        _cylinder("Mooring bollard", Vector3(x,0.55,17), 0.32,1.1,Color(0.16,0.18,0.18),true)
+        _box("Yellow safety stripe", Vector3(x,0.015,0), Vector3(0.12,0.02,43), Color(0.82,0.62,0.12), false)
+    for x in [-15,15]:
+        _light(Vector3(x,4,0), Color(1.0,0.72,0.42), 1.8, 13)
+        _box("Floodlight mast", Vector3(x,3,0), Vector3(0.18,6,0.18), Color(0.12,0.14,0.15), true)
+    _box("Cargo pallet", Vector3(-5,0.35,10), Vector3(3,0.7,2), Color(0.34,0.22,0.12), true)
+    _box("Cargo pallet", Vector3(7,0.35,-2), Vector3(3,0.7,2), Color(0.34,0.22,0.12), true)
+
+func _build_blacksite():
+    _box("Main bunker", Vector3(0,3,-20), Vector3(30,6,5), Color(0.19,0.22,0.22), true)
+    _box("Bunker roof", Vector3(0,6.2,-20), Vector3(31,0.4,6), Color(0.10,0.12,0.13), true, 0.55, 0.4)
+    for x in [-16,-8,0,8,16]:
+        _box("Reinforced pillar", Vector3(x,3,-9), Vector3(0.8,6,0.8), Color(0.28,0.31,0.30), true, 0.42, 0.55)
+        _box("Overhead truss", Vector3(x,5.8,-1), Vector3(0.25,0.25,28), Color(0.09,0.11,0.12), false, 0.4, 0.7)
+        _light(Vector3(x,5.4,-1), Color(0.72,0.84,1.0), 1.3, 10)
+    for x in [-14,-7,7,14]:
+        _box("Industrial machinery", Vector3(x,1.25,5), Vector3(3.2,2.5,4.2), Color(0.20,0.24,0.24), true, 0.45, 0.45)
+        _box("Machine yellow panel", Vector3(x,2.55,5), Vector3(2.8,0.12,3.8), Color(0.73,0.48,0.12), false)
+    _box("Central workbench", Vector3(0,0.8,-2), Vector3(12,1.6,2.2), Color(0.25,0.27,0.26), true, 0.5, 0.3)
+    _box("Warning stripe", Vector3(0,0.02,13), Vector3(36,0.025,0.15), Color(0.9,0.58,0.08), false)
+    for x in [-19,19]:
+        _box("Pipe vertical", Vector3(x,2,0), Vector3(0.45,4,36), Color(0.29,0.32,0.31), true, 0.35, 0.65)
+    _light(Vector3(0,5,-12), Color(1.0,0.72,0.42), 2.0, 16)
+
+func _build_neon():
+    var building_colors = [Color(0.09,0.12,0.22),Color(0.17,0.08,0.19),Color(0.08,0.16,0.20),Color(0.19,0.12,0.15)]
+    for i in range(8):
+        var x = -19.0 + float(i % 4) * 12.5
+        var z = -18.0 + float(i / 4) * 34.0
+        var h = 8.0 + float(i % 3) * 2.5
+        _box("City tower", Vector3(x,h/2.0 - 0.2,z), Vector3(5.2,h,7.5), building_colors[i % 4], true, 0.7, 0.22)
+        for floor in range(1, int(h / 1.5)):
+            for side in [-1,1]:
+                var win_color = Color(0.06,0.72,0.92) if (i + floor) % 2 == 0 else Color(0.95,0.18,0.48)
+                _box("Neon window", Vector3(x + side * 1.35, float(floor)*1.5,z - 3.79), Vector3(0.75,0.55,0.08), win_color, false, 0.25, 0.1)
+                var window_mat = _mat(win_color,0.25,0.0,win_color)
+                var win_mesh = MeshInstance3D.new()
+                var cube = BoxMesh.new()
+                cube.size = Vector3(0.75,0.55,0.08)
+                win_mesh.mesh = cube
+                win_mesh.position = Vector3(x + side*1.35,float(floor)*1.5,z - 3.79)
+                win_mesh.material_override = window_mat
+                world_root.add_child(win_mesh)
+    _box("Street median", Vector3(0,0.35,0), Vector3(0.8,0.7,40), Color(0.12,0.13,0.17), true)
+    for z in [-15,-5,5,15]:
+        _box("Crosswalk marking", Vector3(-8,0.012,z), Vector3(7,0.025,0.28), Color(0.68,0.7,0.72), false)
+        _box("Crosswalk marking", Vector3(8,0.012,z), Vector3(7,0.025,0.28), Color(0.68,0.7,0.72), false)
+    for x in [-13,13]:
+        _box("Streetlight pole", Vector3(x,3,0), Vector3(0.16,6,0.16), Color(0.11,0.13,0.17), true)
+        _box("Streetlight arm", Vector3(x*0.88,5.8,0), Vector3(3,0.12,0.12), Color(0.11,0.13,0.17), false)
+        _light(Vector3(x*0.88,5.55,0), Color(0.18,0.72,1.0) if x < 0 else Color(1.0,0.16,0.42), 2.5, 15)
+    _box("Bus shelter", Vector3(17,1.5,9), Vector3(3.5,3,5), Color(0.12,0.19,0.22), true, 0.35, 0.4)
+    _box("Neon sign", Vector3(0,4.5,-18), Vector3(5,1.0,0.15), Color(0.05,0.7,0.9), false, 0.2, 0.0)
+
+func _add_scatter_details():
+    for i in range(24):
+        var x = randf_range(-20,20)
+        var z = randf_range(-19,19)
+        if absf(x) < 3.0 and z > 9.0:
+            continue
+        if selected_map == 2:
+            _box("Road debris", Vector3(x,0.06,z), Vector3(randf_range(0.25,0.8),0.12,randf_range(0.25,0.8)), Color(0.10,0.12,0.15), false)
+        else:
+            _box("Ground debris", Vector3(x,0.035,z), Vector3(randf_range(0.3,1.0),0.07,randf_range(0.2,0.7)), Color(0.23,0.24,0.22), false)
 
 func _spawn_player():
     player = CharacterBody3D.new()
     player.set_script(PlayerScript)
-    player.position = Vector3(0,1.0,15)
+    player.position = Vector3(0,1.0,16)
     world_root.add_child(player)
     player.setup(self, WEAPONS[selected_weapon])
 
 func _spawn_enemies():
-    var spots = [Vector3(-14,1,-5), Vector3(14,1,-5), Vector3(-14,1,-15), Vector3(14,1,-15), Vector3(0,1,-15), Vector3(-5,1,0), Vector3(6,1,-9)]
+    var spots = [Vector3(-15,1,-5),Vector3(15,1,-5),Vector3(-15,1,-15),Vector3(15,1,-15),Vector3(0,1,-15),Vector3(-6,1,1),Vector3(7,1,-8),Vector3(4,1,10)]
     enemies_left = spots.size()
-    for p in spots:
+    for i in range(spots.size()):
         var enemy = CharacterBody3D.new()
         enemy.set_script(EnemyScript)
-        enemy.position = p
+        enemy.position = spots[i]
+        enemy.enemy_variant = i % 3
         world_root.add_child(enemy)
-        enemy.setup(player)
+        enemy.setup(player, self)
 
-func enemy_down():
-    enemies_left -= 1
+func enemy_down(headshot = false):
+    enemies_left = maxi(0, enemies_left - 1)
     credits += 100
     _save()
     if is_instance_valid(status_label):
-        status_label.text = "SECTOR %02d  |  HOSTILES: %d  |  +100 CR" % [selected_map + 1, enemies_left]
+        status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
     if enemies_left <= 0:
-        status_label.text = "AREA CLEAR  |  ALL HOSTILES DOWN  |  +700 CR"
-        status_label.add_theme_color_override("font_color", Color(0.35,1,0.55))
-        var complete = Button.new()
-        complete.text = "ВЕРНУТЬСЯ В МЕНЮ"
-        complete.position = Vector2(500, 610)
-        complete.size = Vector2(280, 58)
-        complete.pressed.connect(_return_to_menu)
-        hud.add_child(complete)
+        status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
+        _show_complete_button()
+
+func _show_complete_button():
+    var complete = Button.new()
+    complete.text = "ОПЕРАЦИЯ ЗАВЕРШЕНА  /  В МЕНЮ"
+    complete.position = Vector2(440, 620)
+    complete.size = Vector2(400, 62)
+    complete.add_theme_font_size_override("font_size", 18)
+    complete.pressed.connect(_return_to_menu)
+    hud.add_child(complete)
+
+func show_hit_feedback(headshot, killed):
+    if not is_instance_valid(hitmarker):
+        return
+    hitmarker.text = "HEADSHOT!" if headshot else "×"
+    if killed and headshot:
+        hitmarker.text = "HEADSHOT  /  ELIMINATED"
+    hitmarker.add_theme_color_override("font_color", Color(1.0,0.28,0.12) if headshot else Color(0.8,0.95,1.0))
+    hitmarker.add_theme_font_size_override("font_size", 23 if headshot else 28)
+    hitmarker.visible = true
+    hitmarker_timer = 0.8 if headshot else 0.22
+
+func _process(delta):
+    if hitmarker_timer > 0.0:
+        hitmarker_timer -= delta
+        if hitmarker_timer <= 0.0 and is_instance_valid(hitmarker):
+            hitmarker.visible = false
 
 func _build_hud():
     hud = CanvasLayer.new()
     add_child(hud)
-    var panel = ColorRect.new()
-    panel.color = Color(0.015,0.025,0.035,0.78)
-    panel.position = Vector2(18,18)
-    panel.size = Vector2(430,92)
+    var panel = Panel.new()
+    panel.position = Vector2(20,18)
+    panel.size = Vector2(340,105)
+    panel.add_theme_stylebox_override("panel", _panel_style(Color(0.015,0.025,0.035,0.86), Color(0.24,0.35,0.4,0.9)))
     hud.add_child(panel)
     status_label = Label.new()
-    status_label.text = "SECTOR %02d  |  HOSTILES: %d" % [selected_map + 1, enemies_left]
-    status_label.position = Vector2(34,26)
-    status_label.add_theme_font_size_override("font_size", 18)
+    status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
+    status_label.position = Vector2(36,28)
+    status_label.add_theme_font_size_override("font_size", 16)
     status_label.add_theme_color_override("font_color", Color(0.75,0.9,0.95))
     hud.add_child(status_label)
+    health_bar = ProgressBar.new()
+    health_bar.position = Vector2(36,59)
+    health_bar.size = Vector2(205,16)
+    health_bar.max_value = 100
+    health_bar.value = 100
+    health_bar.show_percentage = false
+    health_bar.add_theme_stylebox_override("background", _panel_style(Color(0.13,0.16,0.18),Color(0.13,0.16,0.18)))
+    health_bar.add_theme_stylebox_override("fill", _panel_style(Color(0.2,0.78,0.47),Color(0.2,0.78,0.47)))
+    hud.add_child(health_bar)
+    health_text = Label.new()
+    health_text.text = "100 HP"
+    health_text.position = Vector2(250,55)
+    health_text.add_theme_font_size_override("font_size", 15)
+    health_text.add_theme_color_override("font_color", Color(0.45,0.95,0.68))
+    hud.add_child(health_text)
     ammo_label = Label.new()
-    ammo_label.position = Vector2(34,61)
-    ammo_label.add_theme_font_size_override("font_size", 17)
+    ammo_label.position = Vector2(20, get_viewport().get_visible_rect().size.y - 56)
+    ammo_label.size = Vector2(440,42)
+    ammo_label.add_theme_font_size_override("font_size", 20)
     ammo_label.add_theme_color_override("font_color", Color(1,0.78,0.38))
     hud.add_child(ammo_label)
     var cross = Label.new()
@@ -321,16 +514,42 @@ func _build_hud():
     cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     cross.position += Vector2(-7,-17)
     cross.add_theme_font_size_override("font_size", 28)
-    cross.add_theme_color_override("font_color", Color(0.8,0.95,1,0.9))
+    cross.add_theme_color_override("font_color", Color(0.82,0.95,1,0.9))
     hud.add_child(cross)
+    hitmarker = Label.new()
+    hitmarker.text = "×"
+    hitmarker.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    hitmarker.position += Vector2(-105,-58)
+    hitmarker.size = Vector2(210,40)
+    hitmarker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hitmarker.visible = false
+    hitmarker.add_theme_color_override("font_color", Color(1.0,0.3,0.15))
+    hud.add_child(hitmarker)
     update_hud()
 
+func _panel_style(bg, border):
+    var style = StyleBoxFlat.new()
+    style.bg_color = bg
+    style.border_color = border
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(7)
+    style.content_margin_left = 8
+    style.content_margin_right = 8
+    return style
+
 func update_hud():
-    if is_instance_valid(player) and is_instance_valid(ammo_label):
-        ammo_label.text = "%s   %02d / %03d     HP %03d" % [player.weapon_name, player.ammo, player.reserve, player.health]
+    if is_instance_valid(player):
+        if is_instance_valid(ammo_label):
+            ammo_label.text = "%s     %02d / %03d" % [player.weapon_name, player.ammo, player.reserve]
+        if is_instance_valid(health_bar):
+            health_bar.value = player.health
+            var fill_color = Color(0.2,0.78,0.47) if player.health > 55 else (Color(0.95,0.62,0.18) if player.health > 25 else Color(0.92,0.2,0.16))
+            health_bar.add_theme_stylebox_override("fill", _panel_style(fill_color,fill_color))
+        if is_instance_valid(health_text):
+            health_text.text = "%03d HP" % player.health
+            health_text.add_theme_color_override("font_color", Color(0.45,0.95,0.68) if player.health > 25 else Color(1,0.28,0.18))
 
 func _return_to_menu():
-    game_started = false
     if is_instance_valid(player):
         player.queue_free()
     if is_instance_valid(world_root):
