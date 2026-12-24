@@ -34,7 +34,7 @@ jobs:
 
       - name: Download free CC0 tactical character models
         run: |
-          set -euxo pipefail
+          set -eu
           mkdir -p assets/models
           curl -L --fail --retry 3 "https://cdn.mint.gg/owned-artifacts/a655edc950f1e715736ffbf5da59f19cee674db9dfa0450bee8d8267f20b8c91" -o assets/models/special_forces.glb
           curl -L --fail --retry 3 "https://cdn.mint.gg/owned-artifacts/1afe19cacd0a333a388fd45e1f1b75c1416935eeb98c1f1ec3a2ce1e836c2b7b" -o assets/models/soldier_camouflage.glb
