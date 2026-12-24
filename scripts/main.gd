@@ -14,11 +14,27 @@ const WEAPONS = {
     "Revolver": {"name":"R-44 Revolver", "price":1100, "damage":62, "mag":6, "reserve":48, "rate":0.48, "pellets":1, "spread":0.004, "reload":1.9, "kind":"revolver", "head_mult":2.6},
     "Sniper": {"name":"Longshot .308", "price":2300, "damage":115, "mag":5, "reserve":35, "rate":1.0, "pellets":1, "spread":0.0005, "reload":2.2, "kind":"sniper", "head_mult":3.0}
 }
-const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT"]
+const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT", "OLD TOWN: MARKET"]
+const GAME_MODES = ["CLASSIC", "BOMB DEFUSAL"]
+const SIDES = ["CT / SPECIAL FORCES", "T / TERRORISTS"]
 var credits = 500
 var owned = ["Pistol", "Rifle"]
 var selected_weapon = "Rifle"
 var selected_map = 0
+var selected_mode = 0
+var selected_side = 0
+var player_side = "CT"
+var kill_feed_label
+var kill_feed_entries = []
+var bomb_site_a = Vector3(-15,0, -13)
+var bomb_site_b = Vector3(15,0, -13)
+var bomb_planted = false
+var bomb_position = Vector3.ZERO
+var bomb_timer = 0.0
+var bomb_phase_timer = 0.0
+var bomb_hold_progress = 0.0
+var bomb_status_label
+var bomb_result = false
 var player
 var hud
 var menu_layer
@@ -55,6 +71,8 @@ func _load_save():
         if not owned.has(selected_weapon):
             selected_weapon = "Rifle"
         selected_map = clampi(selected_map, 0, MAPS.size() - 1)
+        selected_mode = clampi(int(cfg.get_value("profile", "mode", 0)), 0, GAME_MODES.size() - 1)
+        selected_side = clampi(int(cfg.get_value("profile", "side", 0)), 0, SIDES.size() - 1)
 
 func _save():
     var cfg = ConfigFile.new()
@@ -62,6 +80,8 @@ func _save():
     cfg.set_value("profile", "owned", owned)
     cfg.set_value("profile", "weapon", selected_weapon)
     cfg.set_value("profile", "map", selected_map)
+    cfg.set_value("profile", "mode", selected_mode)
+    cfg.set_value("profile", "side", selected_side)
     cfg.set_value("profile", "stats", profile_stats)
     cfg.save("user://project_zero.cfg")
 
@@ -161,7 +181,7 @@ func _make_menu_base(subtitle):
 func _add_menu_button(label_text, callback):
     var b = Button.new()
     b.text = label_text
-    b.custom_minimum_size = Vector2(220, 58)
+    b.custom_minimum_size = Vector2(220, 46)
     b.add_theme_font_size_override("font_size", 16)
     b.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
     var normal = StyleBoxFlat.new()
@@ -197,8 +217,8 @@ func _show_main_menu():
     nav.add_child(nav_title)
     var nav_items = VBoxContainer.new()
     nav_items.position = Vector2(18,65)
-    nav_items.size = Vector2(234,360)
-    nav_items.add_theme_constant_override("separation",10)
+    nav_items.size = Vector2(234,390)
+    nav_items.add_theme_constant_override("separation",6)
     nav.add_child(nav_items)
     menu_root = nav_items
     _add_menu_button("▶   ИГРАТЬ",_start_game)
@@ -206,6 +226,8 @@ func _show_main_menu():
     _add_menu_button("ЭКИПИРОВКА",_show_inventory)
     _add_menu_button("ПРОФИЛЬ",_show_profile)
     _add_menu_button("СМЕНИТЬ КАРТУ",_cycle_map)
+    _add_menu_button("РЕЖИМ: " + GAME_MODES[selected_mode],_cycle_mode)
+    _add_menu_button("СТОРОНА: " + ("СПЕЦНАЗ" if selected_side == 0 else "ТЕРРОРИСТЫ"),_cycle_side)
     var center = Panel.new()
     center.position = Vector2(345,190)
     center.size = Vector2(570,455)
@@ -279,6 +301,16 @@ func _show_main_menu():
     footer.add_theme_font_size_override("font_size",12)
     footer.add_theme_color_override("font_color",Color(0.55,0.66,0.71))
     menu_layer.add_child(footer)
+func _cycle_mode():
+    selected_mode = (selected_mode + 1) % GAME_MODES.size()
+    _save()
+    _show_main_menu()
+
+func _cycle_side():
+    selected_side = (selected_side + 1) % SIDES.size()
+    _save()
+    _show_main_menu()
+
 func _cycle_map():
     selected_map = (selected_map + 1) % MAPS.size()
     _save()
@@ -479,6 +511,13 @@ func _choose_weapon(id):
 func _start_game():
     set_process(true)
     combat_active = true
+    player_side = "CT" if selected_side == 0 else "T"
+    bomb_planted = false
+    bomb_timer = 0.0
+    bomb_phase_timer = 0.0
+    bomb_hold_progress = 0.0
+    bomb_result = false
+    kill_feed_entries.clear()
     if is_instance_valid(menu_layer):
         menu_layer.visible = false
     profile_stats.matches = int(profile_stats.get("matches",0)) + 1
@@ -602,16 +641,20 @@ func _build_level():
     sun.shadow_enabled = true
     world_root.add_child(sun)
     var ground = Color(0.17,0.20,0.21) if selected_map == 0 else (Color(0.13,0.15,0.15) if selected_map == 1 else Color(0.105,0.12,0.16))
-    _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(46,0.6,46), ground, true, 0.96)
+    _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(68,0.6,68), ground, true, 0.96)
     for side in [-1, 1]:
-        _box("Perimeter wall", Vector3(side * 23,2,0), Vector3(0.6,4,46), Color(0.11,0.14,0.16), true)
-        _box("Perimeter wall", Vector3(0,2,side * 23), Vector3(46,4,0.6), Color(0.11,0.14,0.16), true)
+        _box("Perimeter wall", Vector3(side * 34,2,0), Vector3(0.6,4,68), Color(0.11,0.14,0.16), true)
+        _box("Perimeter wall", Vector3(0,2,side * 34), Vector3(68,4,0.6), Color(0.11,0.14,0.16), true)
     if selected_map == 0:
         _build_harbor()
     elif selected_map == 1:
         _build_blacksite()
-    else:
+    elif selected_map == 2:
         _build_neon()
+    else:
+        _build_old_town()
+    _add_bomb_sites()
+    _add_expanded_map_flanks()
     _add_scatter_details()
 
 func _build_harbor():
@@ -689,6 +732,61 @@ func _build_neon():
     _box("Bus shelter", Vector3(17,1.5,9), Vector3(3.5,3,5), Color(0.12,0.19,0.22), true, 0.35, 0.4)
     _box("Neon sign", Vector3(0,4.5,-18), Vector3(5,1.0,0.15), Color(0.05,0.7,0.9), false, 0.2, 0.0)
 
+func _build_old_town():
+    # Original tactical market district: intersecting streets, courtyards and two flanking routes.
+    var plaster = Color(0.48,0.42,0.32)
+    var stone = Color(0.25,0.27,0.26)
+    var roof = Color(0.16,0.18,0.19)
+    for x in [-23.0,-10.0,10.0,23.0]:
+        for z in [-22.0,20.0]:
+            _box("Market block",Vector3(x,3.8,z),Vector3(8.5,7.6,15.0),plaster,true,0.92)
+            _box("Market roof",Vector3(x,7.75,z),Vector3(9.0,0.35,15.5),roof,true,0.72)
+            for floor_y in [2.0,4.4,6.6]:
+                for side_x in [-1.0,1.0]:
+                    _box("Window recess",Vector3(x+side_x*2.7,floor_y,z-7.56),Vector3(1.0,1.25,0.12),Color(0.07,0.10,0.12),false,0.5)
+    _box("Market central kiosk",Vector3(0,1.5,0),Vector3(7,3,6),Color(0.32,0.22,0.14),true,0.82)
+    _box("Market awning",Vector3(0,3.15,-0.2),Vector3(8,0.22,7),Color(0.55,0.18,0.12),false,0.6)
+    for x in [-17,17]:
+        _box("Stone arch support",Vector3(x,2.4,-1),Vector3(1.2,4.8,2.0),stone,true)
+        _box("Stone arch lintel",Vector3(x,4.7,-1),Vector3(7,0.8,2),stone,true)
+    for z in [-13,13]:
+        _box("Street cover",Vector3(0,0.65,z),Vector3(8,1.3,1.1),stone,true)
+        _box("Market stall",Vector3(-27,1.1,z),Vector3(3.2,2.2,3.0),Color(0.31,0.23,0.15),true)
+        _box("Market stall",Vector3(27,1.1,z),Vector3(3.2,2.2,3.0),Color(0.24,0.29,0.30),true)
+    for x in [-30,30]:
+        _light(Vector3(x,5,0),Color(1.0,0.76,0.48),1.6,16)
+
+func _add_expanded_map_flanks():
+    # Each existing arena receives a longer outer route with low cover and hard blockers.
+    for side in [-1.0,1.0]:
+        _box("Outer lane wall",Vector3(side*28,1.8,0),Vector3(1.0,3.6,50),Color(0.19,0.22,0.23),true,0.8,0.2)
+        for z in [-23.0,-11.0,1.0,13.0,25.0]:
+            _box("Flank cover",Vector3(side*25,0.85,z),Vector3(3.2,1.7,2.2),Color(0.29,0.31,0.30),true,0.9)
+    for z in [-29.0,29.0]:
+        _box("Long route barricade",Vector3(0,0.7,z),Vector3(24,1.4,1.2),Color(0.24,0.27,0.27),true)
+
+func _add_bomb_sites():
+    if selected_mode != 1:
+        return
+    for item in [["A",bomb_site_a],["B",bomb_site_b]]:
+        var label_text = str(item[0])
+        var p: Vector3 = item[1]
+        var ring = _cylinder("Bomb site " + label_text,Vector3(p.x,0.035,p.z),3.2,0.07,Color(0.88,0.58,0.15),false)
+        var mark = MeshInstance3D.new()
+        var torus = TorusMesh.new()
+        torus.inner_radius = 2.85
+        torus.outer_radius = 3.0
+        mark.mesh = torus
+        mark.position = Vector3(p.x,0.12,p.z)
+        mark.material_override = _mat(Color(1.0,0.66,0.16),0.35,0.3,Color(1.0,0.38,0.05))
+        world_root.add_child(mark)
+        var sign = Label3D.new()
+        sign.text = "SITE " + label_text
+        sign.position = Vector3(p.x,2.1,p.z)
+        sign.font_size = 56
+        sign.modulate = Color(1.0,0.75,0.28)
+        world_root.add_child(sign)
+
 func _add_scatter_details():
     for i in range(24):
         var x = randf_range(-20,20)
@@ -703,12 +801,15 @@ func _add_scatter_details():
 func _spawn_player():
     player = CharacterBody3D.new()
     player.set_script(PlayerScript)
-    player.position = Vector3(0,1.0,16)
+    player.position = Vector3(0,1.0,25) if player_side == "CT" else Vector3(0,1.0,-25)
     world_root.add_child(player)
     player.setup(self, WEAPONS[selected_weapon])
 
 func _spawn_enemies():
-    var spots = [Vector3(-15,1,-5),Vector3(15,1,-5),Vector3(-15,1,-15),Vector3(15,1,-15),Vector3(0,1,-15),Vector3(-6,1,1),Vector3(7,1,-8),Vector3(4,1,10)]
+    var spots = [Vector3(-23,1,-18),Vector3(23,1,-18),Vector3(-17,1,-27),Vector3(17,1,-27),Vector3(0,1,-21),Vector3(-7,1,-5),Vector3(8,1,-8),Vector3(0,1,2)]
+    if player_side == "T":
+        for i in range(spots.size()):
+            spots[i].z = -spots[i].z
     enemies_left = spots.size()
     for i in range(spots.size()):
         var enemy = CharacterBody3D.new()
@@ -716,8 +817,80 @@ func _spawn_enemies():
         enemy.position = spots[i]
         enemy.add_to_group("hostile_units")
         enemy.enemy_variant = i % 3
+        enemy.set_meta("callsign","BOT-%02d" % (i+1))
+        enemy.set_meta("team","T" if player_side == "CT" else "CT")
         world_root.add_child(enemy)
         enemy.setup(player, self)
+
+func register_kill(victim_name, headshot = false):
+    if not combat_active:
+        return
+    var entry = "YOU  ›  %s%s" % [str(victim_name), "  /  HEADSHOT" if headshot else ""]
+    kill_feed_entries.push_front(entry)
+    while kill_feed_entries.size() > 5:
+        kill_feed_entries.pop_back()
+    _refresh_kill_feed()
+
+func _refresh_kill_feed():
+    if is_instance_valid(kill_feed_label):
+        kill_feed_label.text = "\\n".join(kill_feed_entries)
+
+func _finish_bomb_round(attacker_won):
+    if bomb_result:
+        return
+    bomb_result = true
+    combat_active = false
+    _stop_combat_entities()
+    if is_instance_valid(bomb_status_label):
+        bomb_status_label.text = "T SIDE WINS" if attacker_won else "CT SIDE WINS"
+    if is_instance_valid(status_label):
+        status_label.text = "BOMB ROUND COMPLETE  /  RETURN TO MENU"
+    if attacker_won:
+        profile_stats.wins = int(profile_stats.get("wins",0)) + 1
+    _save()
+    _show_complete_button()
+
+func _update_bomb_mode(delta):
+    if selected_mode != 1 or bomb_result or not combat_active:
+        return
+    bomb_phase_timer += delta
+    if not bomb_planted and player_side == "CT" and bomb_phase_timer >= 28.0:
+        bomb_planted = true
+        bomb_position = bomb_site_b
+        bomb_timer = 40.0
+    if bomb_planted:
+        bomb_timer = maxf(0.0,bomb_timer-delta)
+        if bomb_timer <= 0.0:
+            _finish_bomb_round(true)
+            return
+        if player_side == "CT" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and Input.is_key_pressed(KEY_E):
+            bomb_hold_progress += delta
+            if bomb_hold_progress >= 4.0:
+                _finish_bomb_round(false)
+                return
+        elif player_side == "T" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and Input.is_key_pressed(KEY_E):
+            bomb_hold_progress += delta
+        else:
+            bomb_hold_progress = 0.0
+    elif player_side == "T" and is_instance_valid(player):
+        var near_a = player.global_position.distance_to(bomb_site_a) <= 4.0
+        var near_b = player.global_position.distance_to(bomb_site_b) <= 4.0
+        if (near_a or near_b) and Input.is_key_pressed(KEY_E):
+            bomb_hold_progress += delta
+            if bomb_hold_progress >= 3.0:
+                bomb_planted = true
+                bomb_position = bomb_site_a if near_a else bomb_site_b
+                bomb_timer = 40.0
+                bomb_hold_progress = 0.0
+        else:
+            bomb_hold_progress = 0.0
+    if is_instance_valid(bomb_status_label):
+        if bomb_planted:
+            bomb_status_label.text = "BOMB %04.1f s  /  HOLD E TO DEFUSE" % bomb_timer if player_side == "CT" else "BOMB %04.1f s  /  DEFEND SITE" % bomb_timer
+        elif player_side == "T":
+            bomb_status_label.text = "HOLD E AT SITE A/B TO PLANT  (%0.1f/3.0)" % bomb_hold_progress
+        else:
+            bomb_status_label.text = "DEFEND SITES  /  AI PLANT IN %0.1f s" % maxf(0.0,28.0-bomb_phase_timer)
 
 func enemy_down(headshot = false):
     enemies_left = maxi(0, enemies_left - 1)
@@ -730,7 +903,7 @@ func enemy_down(headshot = false):
     _save()
     if is_instance_valid(status_label):
         status_label.text = "OPERATION 0%d   /   HOSTILES %02d" % [selected_map + 1, enemies_left]
-    if enemies_left <= 0:
+    if enemies_left <= 0 and selected_mode == 0:
         combat_active = false
         _stop_combat_entities()
         status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
@@ -778,6 +951,7 @@ func show_hit_feedback(headshot, killed):
     hitmarker_timer = 0.8 if headshot else 0.22
 
 func _process(delta):
+    _update_bomb_mode(delta)
     if hitmarker_timer > 0.0:
         hitmarker_timer -= delta
         if hitmarker_timer <= 0.0 and is_instance_valid(hitmarker):
@@ -818,6 +992,21 @@ func _build_hud():
     ammo_label.add_theme_font_size_override("font_size", 20)
     ammo_label.add_theme_color_override("font_color", Color(1,0.78,0.38))
     hud.add_child(ammo_label)
+    kill_feed_label = Label.new()
+    kill_feed_label.position = Vector2(get_viewport().get_visible_rect().size.x - 350,24)
+    kill_feed_label.size = Vector2(330,150)
+    kill_feed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    kill_feed_label.add_theme_font_size_override("font_size",15)
+    kill_feed_label.add_theme_color_override("font_color",Color(0.92,0.95,0.96))
+    hud.add_child(kill_feed_label)
+    if selected_mode == 1:
+        bomb_status_label = Label.new()
+        bomb_status_label.position = Vector2(400,28)
+        bomb_status_label.size = Vector2(480,34)
+        bomb_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        bomb_status_label.add_theme_font_size_override("font_size",16)
+        bomb_status_label.add_theme_color_override("font_color",Color(1.0,0.72,0.28))
+        hud.add_child(bomb_status_label)
     var cross = Label.new()
     cross.text = "+"
     cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
