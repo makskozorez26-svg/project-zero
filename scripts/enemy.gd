@@ -166,9 +166,9 @@ func _physics_process(delta):
     var to_player = target.global_position - global_position
     var distance = to_player.length()
     var flat_direction = Vector3(to_player.x,0,to_player.z)
-    if distance <= 18.0:
+    if distance <= 50.0:
         look_at(Vector3(target.global_position.x,global_position.y,target.global_position.z),Vector3.UP)
-    if distance > 18.0:
+    if distance > 50.0:
         velocity.x = move_toward(velocity.x,0.0,speed*2.0)
         velocity.z = move_toward(velocity.z,0.0,speed*2.0)
     else:
