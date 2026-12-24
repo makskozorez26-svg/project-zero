@@ -282,7 +282,7 @@ func _physics_process(delta):
         world.update_hud()
 
 func _shoot():
-    if fire_timer > 0.0 or reload_timer > 0.0:
+    if fire_timer > 0.0 or reload_timer > 0.0 or not is_instance_valid(world) or not world.combat_active:
         return
     if ammo <= 0:
         _reload()
@@ -290,37 +290,41 @@ func _shoot():
     ammo -= 1
     fire_timer = float(weapon_data.rate)
     _eject_casing()
-    var muzzle = camera.global_position + (-camera.global_transform.basis.z * 0.75) + camera.global_transform.basis.x * 0.20
+    var origin = camera.global_position
     var kind = str(weapon_data.get("kind","rifle"))
-    var bullet_speed = 720.0
-    if kind == "pistol" or kind == "revolver":
-        bullet_speed = 390.0
-    elif kind == "shotgun":
-        bullet_speed = 330.0
-    elif kind == "sniper" or kind == "dmr":
-        bullet_speed = 900.0
-    elif kind == "smg":
-        bullet_speed = 480.0
     var movement_factor = clampf(Vector2(velocity.x,velocity.z).length() / 7.6,0.0,1.0)
     var airborne_factor = 1.0 if not is_on_floor() else 0.0
     var spread = float(weapon_data.spread) + movement_factor * 0.012 + airborne_factor * 0.018
-    var direction = -camera.global_transform.basis.z
-    for i in range(int(weapon_data.pellets)):
-        var shot_direction = direction
-        shot_direction += camera.global_transform.basis.x * randf_range(-spread,spread)
-        shot_direction += camera.global_transform.basis.y * randf_range(-spread,spread)
-        shot_direction = shot_direction.normalized()
-        var projectile = Node3D.new()
-        projectile.set_script(bullet_script)
-        world.world_root.add_child(projectile)
-        projectile.setup(self,int(weapon_data.damage),float(weapon_data.head_mult),muzzle,shot_direction * bullet_speed)
+    var max_range = 140.0 if kind == "sniper" or kind == "dmr" else 90.0
+    var pellets = int(weapon_data.pellets)
+    for i in range(pellets):
+        var direction = -camera.global_transform.basis.z
+        direction += camera.global_transform.basis.x * randf_range(-spread,spread)
+        direction += camera.global_transform.basis.y * randf_range(-spread,spread)
+        direction = direction.normalized()
+        var query = PhysicsRayQueryParameters3D.create(origin,origin+direction*max_range)
+        query.exclude = [get_rid()]
+        query.collision_mask = 3
+        query.collide_with_areas = true
+        query.collide_with_bodies = true
+        var hit = get_world_3d().direct_space_state.intersect_ray(query)
+        if hit.is_empty():
+            continue
+        var collider = hit.collider
+        var enemy = collider.get_parent() if collider is Area3D else collider
+        if is_instance_valid(enemy) and enemy.has_method("take_damage") and not enemy.dead:
+            var headshot = collider is Area3D and collider.has_meta("head_hitbox")
+            var final_damage = int(round(float(weapon_data.damage) * float(weapon_data.head_mult))) if headshot else int(weapon_data.damage)
+            var killed = enemy.take_damage(final_damage,headshot)
+            if is_instance_valid(world):
+                world.show_hit_feedback(headshot,killed)
+    var muzzle = origin + (-camera.global_transform.basis.z * 0.75) + camera.global_transform.basis.x * 0.20
     recoil_pitch = minf(recoil_pitch + (0.008 + spread * 0.32),0.14)
     _muzzle_flash(muzzle)
     if is_instance_valid(weapon_model):
         weapon_model.position.z = -0.49
         var tween = create_tween()
         tween.tween_property(weapon_model,"position:z",-0.58,0.10)
-
 func _muzzle_flash(pos):
     var flash = OmniLight3D.new()
     flash.light_color = Color(1.0,0.62,0.22)
