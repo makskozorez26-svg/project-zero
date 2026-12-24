@@ -64,6 +64,13 @@ var buy_layer
 var buy_active = false
 var buy_timer = 0.0
 var buy_timer_label
+var round_number = 1
+var round_wins_ct = 0
+var round_wins_t = 0
+var tdm_time_remaining = 300.0
+var session_deaths = 0
+var scoreboard_panel
+var scoreboard_label
 
 func _ready():
     _load_save()
@@ -528,6 +535,11 @@ func _start_game():
     profile_stats.matches = int(profile_stats.get("matches",0)) + 1
     session_kills = 0
     session_headshots = 0
+    session_deaths = 0
+    round_number = 1
+    round_wins_ct = 0
+    round_wins_t = 0
+    tdm_time_remaining = 300.0
     _save()
     _build_level()
     _ensure_fallback_camera()
@@ -939,6 +951,7 @@ func _refresh_kill_feed():
         kill_feed_label.text = "\n".join(kill_feed_entries)
 
 func register_player_death(attacker_name):
+    session_deaths += 1
     var entry = "%s  ›  YOU" % str(attacker_name)
     kill_feed_entries.push_front(entry)
     while kill_feed_entries.size() > 5:
@@ -949,17 +962,93 @@ func _finish_bomb_round(attacker_won):
     if bomb_result:
         return
     bomb_result = true
+    var round_winner = "T" if attacker_won else "CT"
+    if attacker_won:
+        round_wins_t += 1
+    else:
+        round_wins_ct += 1
+    var player_won = (player_side == "T" and attacker_won) or (player_side == "CT" and not attacker_won)
+    credits += 325 if player_won else 140
     combat_active = false
     _stop_combat_entities()
     if is_instance_valid(bomb_status_label):
-        bomb_status_label.text = "T SIDE WINS" if attacker_won else "CT SIDE WINS"
+        bomb_status_label.text = "%s WINS ROUND %02d" % [round_winner,round_number]
     if is_instance_valid(status_label):
-        status_label.text = "BOMB ROUND COMPLETE  /  RETURN TO MENU"
-    var player_won = (player_side == "T" and attacker_won) or (player_side == "CT" and not attacker_won)
-    if player_won:
-        profile_stats.wins = int(profile_stats.get("wins",0)) + 1
+        status_label.text = "%s ROUND WIN  |  CT %d : %d T" % [round_winner,round_wins_ct,round_wins_t]
     _save()
-    _show_complete_button()
+    if round_wins_ct >= 8 or round_wins_t >= 8:
+        if player_won:
+            profile_stats.wins = int(profile_stats.get("wins",0)) + 1
+        if is_instance_valid(status_label):
+            status_label.text = "MATCH COMPLETE  |  CT %d : %d T" % [round_wins_ct,round_wins_t]
+        _save()
+        _show_complete_button()
+        return
+    round_number += 1
+    get_tree().create_timer(2.0).timeout.connect(_reset_bomb_round)
+
+func _reset_bomb_round():
+    if not is_instance_valid(player) or not is_instance_valid(world_root):
+        return
+    if is_instance_valid(bomb_device):
+        bomb_device.queue_free()
+    bomb_device = null
+    bomb_light = null
+    bomb_planted = false
+    bomb_timer = 0.0
+    bomb_phase_timer = 0.0
+    bomb_hold_progress = 0.0
+    bomb_result = false
+    for hostile in get_tree().get_nodes_in_group("hostile_units"):
+        if is_instance_valid(hostile):
+            hostile.queue_free()
+    for transient in get_tree().get_nodes_in_group("combat_transients"):
+        if is_instance_valid(transient):
+            transient.queue_free()
+    player.health = 100
+    player.velocity = Vector3.ZERO
+    player.global_position = Vector3(0,1.0,25) if player_side == "CT" else Vector3(0,1.0,-25)
+    player.set_physics_process(false)
+    _spawn_enemies()
+    set_process(true)
+    _show_buy_menu()
+    if is_instance_valid(bomb_status_label):
+        bomb_status_label.text = "ROUND %02d / FIRST TO 8  |  CT %d : %d T" % [round_number,round_wins_ct,round_wins_t]
+    update_hud()
+
+func _explode_bomb(pos):
+    if not is_instance_valid(world_root):
+        return
+    var blast = Node3D.new()
+    blast.name = "BombExplosion"
+    blast.position = pos + Vector3(0,0.3,0)
+    world_root.add_child(blast)
+    var fire = MeshInstance3D.new()
+    var fire_mesh = SphereMesh.new()
+    fire_mesh.radius = 0.7
+    fire_mesh.height = 1.4
+    fire.mesh = fire_mesh
+    fire.material_override = _mat(Color(1.0,0.34,0.06,0.92),0.2,0.0,Color(1.0,0.18,0.015))
+    blast.add_child(fire)
+    var shockwave = MeshInstance3D.new()
+    var ring = TorusMesh.new()
+    ring.inner_radius = 0.65
+    ring.outer_radius = 0.9
+    shockwave.mesh = ring
+    shockwave.position.y = -0.15
+    shockwave.material_override = _mat(Color(1.0,0.62,0.16,0.85),0.3,0.0,Color(1.0,0.24,0.04))
+    blast.add_child(shockwave)
+    var flash = OmniLight3D.new()
+    flash.light_color = Color(1.0,0.34,0.08)
+    flash.light_energy = 9.0
+    flash.omni_range = 28.0
+    blast.add_child(flash)
+    var tween = create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(fire,"scale",Vector3(10,8,10),0.65)
+    tween.tween_property(shockwave,"scale",Vector3(13,1,13),0.8)
+    tween.tween_property(flash,"light_energy",0.0,0.75)
+    tween.chain().tween_callback(blast.queue_free)
 
 func _spawn_bomb_device(pos):
     if is_instance_valid(bomb_device):
@@ -974,6 +1063,30 @@ func _spawn_bomb_device(pos):
     body.mesh = body_mesh
     body.material_override = _mat(Color(0.055,0.065,0.065),0.38,0.72)
     bomb_device.add_child(body)
+    for side in [-1.0,1.0]:
+        var rail = MeshInstance3D.new()
+        var rail_mesh = BoxMesh.new()
+        rail_mesh.size = Vector3(0.025,0.25,0.34)
+        rail.mesh = rail_mesh
+        rail.position.x = side * 0.20
+        rail.material_override = _mat(Color(0.26,0.29,0.29),0.7,0.65)
+        bomb_device.add_child(rail)
+    var keypad = MeshInstance3D.new()
+    var keypad_mesh = BoxMesh.new()
+    keypad_mesh.size = Vector3(0.14,0.025,0.12)
+    keypad.mesh = keypad_mesh
+    keypad.position = Vector3(0,0.125,0.035)
+    keypad.material_override = _mat(Color(0.12,0.15,0.15),0.3,0.2)
+    bomb_device.add_child(keypad)
+    for row in range(3):
+        for col in range(3):
+            var key = MeshInstance3D.new()
+            var key_mesh = BoxMesh.new()
+            key_mesh.size = Vector3(0.025,0.012,0.02)
+            key.mesh = key_mesh
+            key.position = Vector3(-0.04 + float(col)*0.04,0.145,0.005 + float(row)*0.035)
+            key.material_override = _mat(Color(0.48,0.54,0.50),0.35,0.1)
+            bomb_device.add_child(key)
     var display = MeshInstance3D.new()
     var display_mesh = BoxMesh.new()
     display_mesh.size = Vector3(0.19,0.09,0.018)
@@ -1002,6 +1115,7 @@ func _update_bomb_mode(delta):
         if is_instance_valid(bomb_light):
             bomb_light.light_energy = 0.7 + absf(sin(bomb_phase_timer * 5.0)) * 2.8
         if bomb_timer <= 0.0:
+            _explode_bomb(bomb_position)
             _finish_bomb_round(true)
             return
         if player_side == "CT" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
@@ -1052,13 +1166,35 @@ func enemy_down(headshot = false):
     _save()
     if is_instance_valid(status_label):
         status_label.text = "%s  /  OPERATION 0%d   /   HOSTILES %02d" % [player_side, selected_map + 1, enemies_left]
-    if enemies_left <= 0 and selected_mode == 0:
-        combat_active = false
-        _stop_combat_entities()
-        status_label.text = "SECTOR CLEAR  /  ALL HOSTILES ELIMINATED"
-        profile_stats.wins = int(profile_stats.get("wins",0)) + 1
-        _save()
-        _show_complete_button()
+    if selected_mode == 0 and combat_active:
+        get_tree().create_timer(1.8).timeout.connect(_respawn_tdm_enemy)
+    elif enemies_left <= 0 and selected_mode == 1:
+        _finish_bomb_round(player_side == "T")
+
+func _respawn_tdm_enemy():
+    if not combat_active or selected_mode != 0:
+        return
+    _spawn_one_enemy()
+
+func _spawn_one_enemy():
+    if not is_instance_valid(world_root) or not is_instance_valid(player):
+        return
+    var spots = [Vector3(-23,1,-12),Vector3(23,1,-12),Vector3(-17,1,-18),Vector3(17,1,-18),Vector3(0,1,-18),Vector3(-7,1,-5),Vector3(8,1,-8),Vector3(0,1,2)]
+    var spawn_pos: Vector3 = spots[randi() % spots.size()]
+    if player_side == "T":
+        spawn_pos.z = -spawn_pos.z
+    if spawn_pos.distance_to(player.global_position) < 12.0:
+        spawn_pos.z = -spawn_pos.z
+    var enemy = CharacterBody3D.new()
+    enemy.set_script(EnemyScript)
+    enemy.position = spawn_pos
+    enemy.add_to_group("hostile_units")
+    enemy.enemy_variant = randi() % 3
+    enemy.set_meta("callsign",BOT_NICKS[randi() % BOT_NICKS.size()])
+    enemy.set_meta("team","T" if player_side == "CT" else "CT")
+    world_root.add_child(enemy)
+    enemy.setup(player,self)
+    enemies_left += 1
 
 func _stop_combat_entities():
     combat_active = false
@@ -1100,6 +1236,12 @@ func show_hit_feedback(headshot, killed):
     hitmarker_timer = 0.8 if headshot else 0.22
 
 func _process(delta):
+    if combat_active and selected_mode == 0:
+        tdm_time_remaining = maxf(0.0,tdm_time_remaining-delta)
+        if is_instance_valid(status_label):
+            status_label.text = "TEAM DEATHMATCH  |  %02d:%02d  |  KILLS %d  DEATHS %d" % [int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60,session_kills,session_deaths]
+        if tdm_time_remaining <= 0.0:
+            _finish_tdm_match()
     if buy_active:
         buy_timer = maxf(0.0,buy_timer-delta)
         _update_buy_timer_label()
@@ -1110,6 +1252,24 @@ func _process(delta):
         hitmarker_timer -= delta
         if hitmarker_timer <= 0.0 and is_instance_valid(hitmarker):
             hitmarker.visible = false
+
+func _finish_tdm_match():
+    if not combat_active:
+        return
+    combat_active = false
+    _stop_combat_entities()
+    if session_kills > session_deaths:
+        profile_stats.wins = int(profile_stats.get("wins",0)) + 1
+    _save()
+    if is_instance_valid(status_label):
+        status_label.text = "TEAM DEATHMATCH OVER  |  KILLS %d  DEATHS %d" % [session_kills,session_deaths]
+    _show_complete_button()
+
+func toggle_scoreboard(show_scoreboard):
+    if is_instance_valid(scoreboard_panel):
+        scoreboard_panel.visible = show_scoreboard
+        if show_scoreboard and is_instance_valid(scoreboard_label):
+            scoreboard_label.text = "PROJECT ZERO  /  SCOREBOARD\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d\n\nTIME LEFT  %02d:%02d" % [session_kills,session_deaths,enemies_left,0,int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60]
 
 func _build_hud():
     hud = CanvasLayer.new()
@@ -1153,6 +1313,18 @@ func _build_hud():
     kill_feed_label.add_theme_font_size_override("font_size",15)
     kill_feed_label.add_theme_color_override("font_color",Color(0.92,0.95,0.96))
     hud.add_child(kill_feed_label)
+    scoreboard_panel = Panel.new()
+    scoreboard_panel.position = Vector2(365,175)
+    scoreboard_panel.size = Vector2(550,360)
+    scoreboard_panel.visible = false
+    scoreboard_panel.add_theme_stylebox_override("panel",_panel_style(Color(0.012,0.025,0.035,0.96),Color(0.76,0.39,0.18,0.95)))
+    hud.add_child(scoreboard_panel)
+    scoreboard_label = Label.new()
+    scoreboard_label.position = Vector2(28,24)
+    scoreboard_label.size = Vector2(490,300)
+    scoreboard_label.add_theme_font_size_override("font_size",20)
+    scoreboard_label.add_theme_color_override("font_color",Color(0.9,0.94,0.96))
+    scoreboard_panel.add_child(scoreboard_label)
     if selected_mode == 1:
         bomb_status_label = Label.new()
         bomb_status_label.position = Vector2(400,28)
@@ -1161,6 +1333,7 @@ func _build_hud():
         bomb_status_label.add_theme_font_size_override("font_size",16)
         bomb_status_label.add_theme_color_override("font_color",Color(1.0,0.72,0.28))
         hud.add_child(bomb_status_label)
+        bomb_status_label.text = "ROUND %02d / FIRST TO 8  |  CT %d : %d T" % [round_number,round_wins_ct,round_wins_t]
     var cross = Label.new()
     cross.text = "+"
     cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -1212,6 +1385,8 @@ func _return_to_menu():
         world_root.queue_free()
     if is_instance_valid(hud):
         hud.queue_free()
+    scoreboard_panel = null
+    scoreboard_label = null
     player = null
     world_root = null
     hud = null
