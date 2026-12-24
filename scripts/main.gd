@@ -235,7 +235,7 @@ func _menu_label(parent: Control, text_value: String, pos: Vector2, box_size: Ve
     parent.add_child(label)
     return label
 
-func _menu_card(parent: Control, pos: Vector2, card_size: Vector2, accent := Color(0.82,0.34,0.18)):
+func _menu_card(parent: Node, pos: Vector2, card_size: Vector2, accent := Color(0.82,0.34,0.18)):
     var card = Panel.new()
     card.position = pos
     card.size = card_size
