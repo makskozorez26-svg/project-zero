@@ -108,7 +108,8 @@ func _build_head_hitbox():
     add_child(head_area)
 
 func _physics_process(delta):
-    if dead or not is_instance_valid(target):
+    if dead or not is_instance_valid(target) or not is_instance_valid(game) or game.enemies_left <= 0:
+        velocity = Vector3.ZERO
         return
     attack_cooldown = maxf(0.0,attack_cooldown-delta)
     var to_player = target.global_position - global_position
@@ -147,7 +148,7 @@ func _has_line_of_sight(origin,destination):
     return not hit.is_empty() and hit.collider == target
 
 func _fire_at_player():
-    if not is_instance_valid(target):
+    if dead or not is_instance_valid(target) or not is_instance_valid(game) or game.enemies_left <= 0:
         return
     var origin = global_position + Vector3(0,0.55,0) + (-global_transform.basis.z * 0.55)
     var destination = target.global_position + Vector3(0,0.28,0)
@@ -161,8 +162,8 @@ func _fire_at_player():
     query.exclude = [get_rid()]
     query.collision_mask = 1
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
-    _draw_tracer(origin,origin+direction*distance)
     if not hit.is_empty() and hit.collider == target:
+        _draw_tracer(origin,hit.position)
         target.take_enemy_damage(7)
 
 
@@ -180,7 +181,15 @@ func _draw_tracer(start_pos,end_pos):
     var tracer = MeshInstance3D.new()
     tracer.mesh = mesh
     game.world_root.add_child(tracer)
+    tracer.add_to_group("combat_transients")
     get_tree().create_timer(0.07).timeout.connect(tracer.queue_free)
+
+func stop_combat():
+    dead = true
+    velocity = Vector3.ZERO
+    set_physics_process(false)
+    if is_instance_valid(weapon_root):
+        weapon_root.visible = false
 
 func take_damage(amount,is_headshot = false):
     if dead:
