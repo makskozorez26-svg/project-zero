@@ -336,7 +336,12 @@ func _build_level():
     for side in [-1, 1]:
         _box("Perimeter wall", Vector3(side * 23,2,0), Vector3(0.6,4,46), Color(0.11,0.14,0.16), true)
         _box("Perimeter wall", Vector3(0,2,side * 23), Vector3(46,4,0.6), Color(0.11,0.14,0.16), true)
-    _build_harbor() if selected_map == 0 else (_build_blacksite() if selected_map == 1 else _build_neon())
+    if selected_map == 0:
+        _build_harbor()
+    elif selected_map == 1:
+        _build_blacksite()
+    else:
+        _build_neon()
     _add_scatter_details()
 
 func _build_harbor():
@@ -389,15 +394,8 @@ func _build_neon():
         for floor in range(1, int(h / 1.5)):
             for side in [-1,1]:
                 var win_color = Color(0.06,0.72,0.92) if (i + floor) % 2 == 0 else Color(0.95,0.18,0.48)
-                _box("Neon window", Vector3(x + side * 1.35, float(floor)*1.5,z - 3.79), Vector3(0.75,0.55,0.08), win_color, false, 0.25, 0.1)
-                var window_mat = _mat(win_color,0.25,0.0,win_color)
-                var win_mesh = MeshInstance3D.new()
-                var cube = BoxMesh.new()
-                cube.size = Vector3(0.75,0.55,0.08)
-                win_mesh.mesh = cube
-                win_mesh.position = Vector3(x + side*1.35,float(floor)*1.5,z - 3.79)
-                win_mesh.material_override = window_mat
-                world_root.add_child(win_mesh)
+                var window_node = _box("Neon window", Vector3(x + side * 1.35, float(floor)*1.5,z - 3.79), Vector3(0.75,0.55,0.08), win_color, false, 0.25, 0.1)
+                window_node.get_child(0).material_override = _mat(win_color,0.25,0.0,win_color)
     _box("Street median", Vector3(0,0.35,0), Vector3(0.8,0.7,40), Color(0.12,0.13,0.17), true)
     for z in [-15,-5,5,15]:
         _box("Crosswalk marking", Vector3(-8,0.012,z), Vector3(7,0.025,0.28), Color(0.68,0.7,0.72), false)

@@ -201,8 +201,9 @@ func _physics_process(delta):
         velocity.y -= 22.0 * delta
     else:
         velocity.y = -0.1
-    if Input.is_action_just_pressed("jump") and is_on_floor():
+    if (Input.is_action_just_pressed("jump") or jump_requested) and is_on_floor():
         velocity.y = 6.0
+    jump_requested = false
     move_and_slide()
     if Input.is_action_just_pressed("reload"):
         _reload()
@@ -301,10 +302,12 @@ func take_enemy_damage(amount):
         world.update_hud()
 
 func _make_mobile_ui():
+    mobile_layer = CanvasLayer.new()
+    add_child(mobile_layer)
     mobile_ui = Control.new()
     mobile_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mobile_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    camera.add_child(mobile_ui)
+    mobile_layer.add_child(mobile_ui)
     var fire_button = _make_button("FIRE",Vector2(112,88),Vector2(-132,-112),Color(0.85,0.18,0.12,0.92))
     fire_button.button_down.connect(func(): fire_pressed = true)
     fire_button.button_up.connect(func(): fire_pressed = false)
@@ -312,7 +315,7 @@ func _make_mobile_ui():
     reload_button.pressed.connect(_reload)
     var jump_button = _make_button("JUMP",Vector2(88,62),Vector2(-150,-220),Color(0.19,0.35,0.28,0.94))
     jump_button.pressed.connect(_jump)
-    var sprint_button = _make_button("SPRINT",Vector2(100,58),Vector2(28,-112),Color(0.20,0.28,0.34,0.88))
+    var sprint_button = _make_button("SPRINT",Vector2(100,58),Vector2(-390,-112),Color(0.20,0.28,0.34,0.88))
     sprint_button.button_down.connect(func(): speed = 7.6)
     sprint_button.button_up.connect(func(): speed = 5.2)
     var hint = Label.new()
@@ -339,5 +342,4 @@ func _make_button(label_text,button_size,offset,tint):
     return button
 
 func _jump():
-    if is_on_floor():
-        velocity.y = 6.0
+    jump_requested = true
