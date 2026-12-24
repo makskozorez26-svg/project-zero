@@ -224,114 +224,129 @@ func _add_menu_button(label_text, callback):
     menu_root.add_child(b)
     return b
 
+func _menu_label(parent: Control, text_value: String, pos: Vector2, box_size: Vector2, font_size: int, color: Color, bold := false):
+    var label = Label.new()
+    label.text = text_value
+    label.position = pos
+    label.size = box_size
+    label.add_theme_font_size_override("font_size",font_size)
+    label.add_theme_color_override("font_color",color)
+    if bold:
+        label.add_theme_font_override("font",ThemeDB.fallback_font)
+    parent.add_child(label)
+    return label
+
+func _menu_card(parent: Control, pos: Vector2, card_size: Vector2, accent := Color(0.82,0.34,0.18)):
+    var card = Panel.new()
+    card.position = pos
+    card.size = card_size
+    card.add_theme_stylebox_override("panel",_panel_style(Color(0.012,0.025,0.035,0.94),Color(accent.r,accent.g,accent.b,0.72)))
+    parent.add_child(card)
+    return card
+
+func _menu_action(parent: Control, text_value: String, pos: Vector2, box_size: Vector2, callback: Callable, primary := false):
+    var button = Button.new()
+    button.text = text_value
+    button.position = pos
+    button.size = box_size
+    button.add_theme_font_size_override("font_size",18 if primary else 14)
+    button.add_theme_color_override("font_color",Color(0.98,0.98,0.96))
+    var normal = StyleBoxFlat.new()
+    normal.bg_color = Color(0.72,0.22,0.10,0.98) if primary else Color(0.035,0.065,0.078,0.96)
+    normal.border_color = Color(1.0,0.52,0.27,0.95) if primary else Color(0.27,0.43,0.49,0.9)
+    normal.set_border_width_all(1)
+    normal.border_width_left = 4
+    normal.set_corner_radius_all(4)
+    normal.content_margin_left = 14
+    var hover = normal.duplicate()
+    hover.bg_color = Color(0.9,0.32,0.14,1) if primary else Color(0.09,0.16,0.18,1)
+    hover.border_color = Color(1.0,0.72,0.4,1)
+    button.add_theme_stylebox_override("normal",normal)
+    button.add_theme_stylebox_override("hover",hover)
+    button.add_theme_stylebox_override("pressed",hover)
+    button.pressed.connect(callback)
+    parent.add_child(button)
+    return button
+
 func _show_main_menu():
-    _make_menu_base("ОПЕРАТИВНЫЙ ЦЕНТР  /  СЕТЬ АКТИВНА")
+    _make_menu_base("TACTICAL OPERATIONS  /  PRIVATE COMBAT NETWORK")
     # Left navigation rail
-    var nav = Panel.new()
-    nav.position = Vector2(48,190)
-    nav.size = Vector2(270,455)
-    nav.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.96),Color(0.34,0.45,0.50,0.9)))
-    menu_layer.add_child(nav)
-    var nav_title = Label.new()
-    nav_title.text = "ГЛАВНОЕ МЕНЮ"
-    nav_title.position = Vector2(22,18)
-    nav_title.add_theme_font_size_override("font_size",18)
-    nav_title.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
-    nav.add_child(nav_title)
-    var nav_items = VBoxContainer.new()
-    nav_items.position = Vector2(18,65)
-    nav_items.size = Vector2(234,390)
-    nav_items.add_theme_constant_override("separation",6)
-    nav.add_child(nav_items)
-    menu_root = nav_items
-    _add_menu_button("▶   ИГРАТЬ",_start_game)
-    # Weapon purchases are made during the pre-round buy phase, not in the main menu.
-    _add_menu_button("ЭКИПИРОВКА",_show_inventory)
-    _add_menu_button("ПРОФИЛЬ",_show_profile)
-    var available_maps: Array = MODE_MAPS[selected_mode]
-    _add_menu_button("КАРТА: %d / %d" % [available_maps.find(selected_map)+1,available_maps.size()],_cycle_map)
-    _add_menu_button("РЕЖИМ: " + GAME_MODES[selected_mode],_cycle_mode)
-    _add_menu_button("СТОРОНА: " + ("СПЕЦНАЗ" if selected_side == 0 else "ТЕРРОРИСТЫ"),_cycle_side)
-    var center = Panel.new()
-    center.position = Vector2(345,190)
-    center.size = Vector2(570,455)
-    center.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.06,0.94),Color(0.36,0.48,0.54,0.9)))
-    menu_layer.add_child(center)
-    var operation = Label.new()
-    operation.text = "ТЕКУЩАЯ ОПЕРАЦИЯ"
-    operation.position = Vector2(28,20)
-    operation.add_theme_font_size_override("font_size",17)
-    operation.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
-    center.add_child(operation)
-    var map_name = Label.new()
-    map_name.text = MAPS[selected_map]
-    map_name.position = Vector2(28,56)
-    map_name.size = Vector2(510,54)
-    map_name.add_theme_font_size_override("font_size",34)
-    map_name.add_theme_color_override("font_color",Color(0.94,0.97,0.99))
-    center.add_child(map_name)
-    var map_desc = Label.new()
-    map_desc.text = ["ПОРТОВАЯ ЗОНА  •  КОНТЕЙНЕРНЫЕ МАРШРУТЫ","УКРЕПЛЁННЫЙ ОБЪЕКТ  •  ПРОМЫШЛЕННЫЙ БОЙ","ГОРОДСКОЙ СЕКТОР  •  НОЧНАЯ ОПЕРАЦИЯ","СТАРЫЙ ГОРОД  •  УЛИЦЫ И ДВОРЫ"][selected_map]
-    map_desc.position = Vector2(30,112)
-    map_desc.size = Vector2(510,30)
-    map_desc.add_theme_font_size_override("font_size",14)
-    map_desc.add_theme_color_override("font_color",Color(0.66,0.79,0.84))
-    center.add_child(map_desc)
-    var divider = ColorRect.new()
-    divider.position = Vector2(28,157)
-    divider.size = Vector2(510,2)
-    divider.color = Color(0.78,0.35,0.19,0.8)
-    center.add_child(divider)
-    var weapon_art = Control.new()
-    weapon_art.position = Vector2(40,175)
-    weapon_art.size = Vector2(480,180)
-    weapon_art.set_script(preload("res://scripts/weapon_icon.gd"))
-    weapon_art.set("weapon_kind",str(WEAPONS[selected_weapon].kind))
-    center.add_child(weapon_art)
-    var weapon_title = Label.new()
-    weapon_title.text = "АКТИВНОЕ ОРУЖИЕ  /  %s" % WEAPONS[selected_weapon].name.to_upper()
-    weapon_title.position = Vector2(28,365)
-    weapon_title.size = Vector2(500,32)
-    weapon_title.add_theme_font_size_override("font_size",18)
-    weapon_title.add_theme_color_override("font_color",Color(0.95,0.78,0.43))
-    center.add_child(weapon_title)
-    var weapon_stats = Label.new()
-    weapon_stats.text = "УРОН %d     МАГАЗИН %d     ЗАПАС %d" % [WEAPONS[selected_weapon].damage,WEAPONS[selected_weapon].mag,WEAPONS[selected_weapon].reserve]
-    weapon_stats.position = Vector2(30,405)
-    weapon_stats.add_theme_font_size_override("font_size",15)
-    weapon_stats.add_theme_color_override("font_color",Color(0.68,0.80,0.85))
-    center.add_child(weapon_stats)
-    var side = Panel.new()
-    side.position = Vector2(940,190)
-    side.size = Vector2(275,455)
-    side.add_theme_stylebox_override("panel",_panel_style(Color(0.018,0.035,0.05,0.96),Color(0.34,0.45,0.50,0.9)))
-    menu_layer.add_child(side)
-    var status = Label.new()
-    status.text = "БОЕВАЯ СВОДКА"
-    status.position = Vector2(22,20)
-    status.add_theme_font_size_override("font_size",18)
-    status.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
-    side.add_child(status)
-    var stats = Label.new()
-    stats.text = "ОПЕРАТОР\nROOKIE\n\nУРОВЕНЬ     %02d\nУБИЙСТВА    %d\nХЕДШОТЫ     %d\nПОБЕДЫ      %d\n\nКРЕДИТЫ\n%d CR\n\nСТАТУС СЕРВЕРА\n●  ГОТОВ К БОЮ" % [1+int(profile_stats.get("kills",0)/25),int(profile_stats.get("kills",0)),int(profile_stats.get("headshots",0)),int(profile_stats.get("wins",0)),credits]
-    stats.position = Vector2(22,75)
-    stats.size = Vector2(235,300)
-    stats.add_theme_font_size_override("font_size",17)
-    stats.add_theme_color_override("font_color",Color(0.76,0.86,0.90))
-    side.add_child(stats)
-    var rules = Label.new()
-    rules.text = "РЕЖИМ / ПРАВИЛА\n" + ("5:00  •  ВОЗРОЖДЕНИЕ  •  БОЛЬШЕ УБИЙСТВ" if selected_mode == 0 else "ПЕРВЫЙ ДО 8 РАУНДОВ  •  ЗАКЛАДКА / ОБЕЗВРЕЖИВАНИЕ")
-    rules.position = Vector2(22,380)
-    rules.size = Vector2(235,62)
-    rules.add_theme_font_size_override("font_size",12)
-    rules.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
-    side.add_child(rules)
+    var rail = _menu_card(menu_layer,Vector2(42,185),Vector2(224,458),Color(0.30,0.48,0.54))
+    _menu_label(rail,"COMMAND",Vector2(18,18),Vector2(185,28),16,Color(0.96,0.69,0.36))
+    _menu_label(rail,"ОПЕРАТИВНЫЙ\nЦЕНТР",Vector2(18,53),Vector2(185,58),23,Color(0.92,0.96,0.98))
+    var nav_line = ColorRect.new()
+    nav_line.position = Vector2(18,122)
+    nav_line.size = Vector2(186,2)
+    nav_line.color = Color(0.78,0.34,0.18,0.9)
+    rail.add_child(nav_line)
+    _menu_action(rail,"▶   БОЕВОЙ ВЫХОД",Vector2(14,145),Vector2(196,48),_start_game,true)
+    _menu_action(rail,"ЭКИПИРОВКА",Vector2(14,205),Vector2(196,42),_show_inventory)
+    _menu_action(rail,"ПРОФИЛЬ ОПЕРАТОРА",Vector2(14,257),Vector2(196,42),_show_profile)
+    _menu_label(rail,"СИСТЕМА",Vector2(18,323),Vector2(180,22),12,Color(0.94,0.66,0.35))
+    _menu_label(rail,"●  СЕРВЕР ДОСТУПЕН\n●  АНТИЧИТ АКТИВЕН\n●  СОХРАНЕНИЕ ВКЛЮЧЕНО",Vector2(18,352),Vector2(190,72),12,Color(0.58,0.76,0.80))
+
+    # Main operation panel with strong visual hierarchy
+    var mission = _menu_card(menu_layer,Vector2(286,185),Vector2(660,458),Color(0.82,0.34,0.18))
+    _menu_label(mission,"АКТИВНАЯ ОПЕРАЦИЯ   /   0%d" % (selected_map+1),Vector2(26,18),Vector2(590,24),14,Color(0.96,0.67,0.34))
+    _menu_label(mission,MAPS[selected_map],Vector2(26,52),Vector2(600,52),32,Color(0.96,0.98,0.99))
+    var descriptions = ["ПОРТ. КОНТЕЙНЕРНЫЕ МАРШРУТЫ И ОТКРЫТЫЕ ПРОСТРАНСТВА","ЗАКРЫТЫЙ КОМПЛЕКС. УЗКИЕ ПРОХОДЫ И УКРЕПЛЕНИЯ","ГОРОДСКАЯ НОЧЬ. НЕОНОВЫЕ УЛИЦЫ И ВЕРТИКАЛЬНОСТЬ","СТАРЫЙ РАЙОН. ПЛОЩАДИ, ДВОРЫ И ПЕРЕУЛКИ"]
+    _menu_label(mission,descriptions[selected_map],Vector2(28,103),Vector2(600,24),12,Color(0.66,0.79,0.83))
+    var hero = TextureRect.new()
+    hero.texture = load("res://assets/menu/project_zero_menu_bg.jpg")
+    hero.position = Vector2(24,140)
+    hero.size = Vector2(612,178)
+    hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    hero.modulate = Color(0.86,0.92,0.94,0.95)
+    hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    mission.add_child(hero)
+    var hero_shade = ColorRect.new()
+    hero_shade.position = hero.position
+    hero_shade.size = hero.size
+    hero_shade.color = Color(0.008,0.018,0.025,0.38)
+    hero_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    mission.add_child(hero_shade)
+    _menu_label(mission,"MISSION BRIEF",Vector2(42,155),Vector2(260,22),13,Color(1.0,0.72,0.39))
+    _menu_label(mission,"ЗАДАЧА: " + ("УСТРАНИТЬ ПРОТИВНИКОВ" if selected_mode == 0 else "ЗАКЛАДКА / ОБЕЗВРЕЖИВАНИЕ"),Vector2(42,188),Vector2(550,28),17,Color(0.98,0.98,0.96))
+    _menu_label(mission,"БОЕВАЯ ЗОНА  •  УРОВЕНЬ УГРОЗЫ: ВЫСОКИЙ  •  БОТЫ: АКТИВНЫ",Vector2(42,222),Vector2(560,22),11,Color(0.77,0.86,0.88))
+    _menu_label(mission,"ПАРАМЕТРЫ МАТЧА",Vector2(28,333),Vector2(250,22),13,Color(0.96,0.68,0.35))
+    _menu_action(mission,"РЕЖИМ  /  " + ("КОМАНДНЫЙ БОЙ" if selected_mode == 0 else "ЗАКЛАДКА БОМБЫ"),Vector2(26,362),Vector2(290,38),_cycle_mode)
+    _menu_action(mission,"КАРТА  /  " + MAPS[selected_map],Vector2(334,362),Vector2(300,38),_cycle_map)
+    _menu_action(mission,"СТОРОНА  /  " + ("СПЕЦНАЗ" if selected_side == 0 else "ТЕРРОРИСТЫ"),Vector2(26,407),Vector2(290,36),_cycle_side)
+    var loadout = Control.new()
+    loadout.position = Vector2(334,407)
+    loadout.size = Vector2(300,36)
+    mission.add_child(loadout)
+    var active_weapon = WEAPONS.get(selected_weapon,WEAPONS["Rifle"])
+    var weapon_icon = Control.new()
+    weapon_icon.position = Vector2(0,0)
+    weapon_icon.size = Vector2(86,34)
+    weapon_icon.set_script(preload("res://scripts/weapon_icon.gd"))
+    weapon_icon.set("weapon_kind",str(active_weapon.get("kind","rifle")))
+    loadout.add_child(weapon_icon)
+    _menu_label(loadout,"LOADOUT\n" + str(active_weapon.get("name","AR-4 CARBINE")).to_upper(),Vector2(94,1),Vector2(200,34),12,Color(0.90,0.94,0.95))
+
+    # Right profile/status column
+    var profile = _menu_card(menu_layer,Vector2(964,185),Vector2(270,458),Color(0.30,0.48,0.54))
+    _menu_label(profile,"ОПЕРАТОР",Vector2(20,18),Vector2(220,24),14,Color(0.96,0.68,0.35))
+    _menu_label(profile,"ROOKIE  /  LEVEL %02d" % (1+int(profile_stats.get("kills",0)/25)),Vector2(20,52),Vector2(230,32),19,Color(0.95,0.97,0.98))
+    var profile_rule = ColorRect.new()
+    profile_rule.position = Vector2(20,92)
+    profile_rule.size = Vector2(228,2)
+    profile_rule.color = Color(0.28,0.43,0.48,0.9)
+    profile.add_child(profile_rule)
+    _menu_label(profile,"БОЕВАЯ СТАТИСТИКА",Vector2(20,112),Vector2(230,22),12,Color(0.96,0.68,0.35))
+    _menu_label(profile,"УБИЙСТВА        %04d\nХЕДШОТЫ        %04d\nПОБЕДЫ          %04d\nКРЕДИТЫ       %04d CR" % [int(profile_stats.get("kills",0)),int(profile_stats.get("headshots",0)),int(profile_stats.get("wins",0)),credits],Vector2(20,146),Vector2(230,124),15,Color(0.78,0.87,0.90))
+    _menu_label(profile,"ГОТОВНОСТЬ",Vector2(20,286),Vector2(220,22),12,Color(0.96,0.68,0.35))
+    _menu_label(profile,"●  ОРУЖИЕ: " + str(active_weapon.get("name","RIFLE")).to_upper() + "\n●  КАРТА: " + MAPS[selected_map] + "\n●  РЕЖИМ: " + ("TDM" if selected_mode == 0 else "BOMB"),Vector2(20,319),Vector2(230,86),12,Color(0.68,0.82,0.85))
     var footer = Label.new()
-    footer.text = "PROJECT ZERO   •   TACTICAL FPS   •   BUILD 0.5"
-    footer.position = Vector2(50,665)
-    footer.add_theme_font_size_override("font_size",12)
-    footer.add_theme_color_override("font_color",Color(0.55,0.66,0.71))
+    footer.text = "PROJECT ZERO   /   TACTICAL FPS                                      BUILD 0.6  •  COMBAT NETWORK ONLINE"
+    footer.position = Vector2(48,665)
+    footer.size = Vector2(1160,24)
+    footer.add_theme_font_size_override("font_size",11)
+    footer.add_theme_color_override("font_color",Color(0.62,0.73,0.77))
     menu_layer.add_child(footer)
+
 func _cycle_mode():
     selected_mode = (selected_mode + 1) % GAME_MODES.size()
     var available_maps: Array = MODE_MAPS[selected_mode]
