@@ -141,7 +141,7 @@ func _has_line_of_sight(origin,destination):
     if not is_instance_valid(target):
         return false
     var query = PhysicsRayQueryParameters3D.create(origin,destination)
-    query.exclude = [self]
+    query.exclude = [get_rid()]
     query.collision_mask = 1
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
     return not hit.is_empty() and hit.collider == target
@@ -158,7 +158,7 @@ func _fire_at_player():
     direction += global_transform.basis.x * randf_range(-0.025,0.025)
     direction = direction.normalized()
     var query = PhysicsRayQueryParameters3D.create(origin,origin+direction*(distance+0.2))
-    query.exclude = [self]
+    query.exclude = [get_rid()]
     query.collision_mask = 1
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
     _draw_tracer(origin,origin+direction*distance)
