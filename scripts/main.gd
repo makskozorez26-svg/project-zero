@@ -863,12 +863,12 @@ func _update_bomb_mode(delta):
         if bomb_timer <= 0.0:
             _finish_bomb_round(true)
             return
-        if player_side == "CT" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and Input.is_key_pressed(KEY_E):
+        if player_side == "CT" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
             bomb_hold_progress += delta
             if bomb_hold_progress >= 4.0:
                 _finish_bomb_round(false)
                 return
-        elif player_side == "T" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and Input.is_key_pressed(KEY_E):
+        elif player_side == "T" and is_instance_valid(player) and player.global_position.distance_to(bomb_position) <= 4.0 and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
             bomb_hold_progress += delta
         else:
             bomb_hold_progress = 0.0
