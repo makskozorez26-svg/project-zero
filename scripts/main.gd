@@ -1065,8 +1065,10 @@ func _reset_bomb_round():
     for transient in get_tree().get_nodes_in_group("combat_transients"):
         if is_instance_valid(transient):
             transient.queue_free()
+    # Hard reset movement state before placing the player at the next-round spawn.
     player.health = 100
     player.velocity = Vector3.ZERO
+    player.jump_requested = false
     player.global_position = Vector3(0,1.0,25) if player_side == "CT" else Vector3(0,1.0,-25)
     # Weapon selection is finalized when the next buy phase ends.
     player.set_physics_process(false)
@@ -1164,6 +1166,11 @@ func _spawn_bomb_device(pos):
 
 func _update_bomb_mode(delta):
     if selected_mode != 1 or bomb_result or not combat_active:
+        return
+    # Elimination before the plant ends the round immediately. Never let the
+    # delayed AI-plant timer run after the final attacker has been eliminated.
+    if enemies_left <= 0 and not bomb_planted:
+        _finish_bomb_round(player_side == "T")
         return
     bomb_phase_timer += delta
     if not bomb_planted and player_side == "CT" and enemies_left > 0 and bomb_phase_timer >= 28.0:
