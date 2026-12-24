@@ -576,6 +576,12 @@ func take_enemy_damage(amount,attacker_name = "BOT"):
         if is_instance_valid(world):
             world.register_player_death(attacker_name)
         if is_instance_valid(world) and world.selected_mode == 1:
+            # In Bomb Defusal, death costs the purchased primary weapon.
+            # Keep the sidearm, and let the next buy phase purchase a new primary.
+            weapon_slots["primary"] = weapon_slots["pistol"].duplicate(true)
+            world.selected_weapon = "Pistol"
+            _switch_weapon("pistol")
+            world._save()
             health = 0
             velocity = Vector3.ZERO
             set_physics_process(false)
