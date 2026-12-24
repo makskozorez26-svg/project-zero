@@ -681,8 +681,12 @@ func _begin_combat_round():
     buy_layer = null
     combat_active = true
     if is_instance_valid(player):
-        # Every round starts with the equipped primary weapon, never the sidearm.
-        player._switch_weapon("primary")
+        # Bomb mode: pistol is mandatory in round one. From round two onward,
+        # use the primary weapon purchased during the buy phase.
+        if selected_mode == 1:
+            player._switch_weapon("pistol" if round_number == 1 else "primary")
+        else:
+            player._switch_weapon("primary")
         player.set_physics_process(true)
     for hostile in get_tree().get_nodes_in_group("hostile_units"):
         if is_instance_valid(hostile):
@@ -1064,8 +1068,7 @@ func _reset_bomb_round():
     player.health = 100
     player.velocity = Vector3.ZERO
     player.global_position = Vector3(0,1.0,25) if player_side == "CT" else Vector3(0,1.0,-25)
-    # Keep the purchased primary equipped between rounds.
-    player._switch_weapon("primary")
+    # Weapon selection is finalized when the next buy phase ends.
     player.set_physics_process(false)
     _spawn_enemies()
     set_process(true)
