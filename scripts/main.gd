@@ -856,7 +856,8 @@ func _finish_bomb_round(attacker_won):
         bomb_status_label.text = "T SIDE WINS" if attacker_won else "CT SIDE WINS"
     if is_instance_valid(status_label):
         status_label.text = "BOMB ROUND COMPLETE  /  RETURN TO MENU"
-    if attacker_won:
+    var player_won = (player_side == "T" and attacker_won) or (player_side == "CT" and not attacker_won)
+    if player_won:
         profile_stats.wins = int(profile_stats.get("wins",0)) + 1
     _save()
     _show_complete_button()
