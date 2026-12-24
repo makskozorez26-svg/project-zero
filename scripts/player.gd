@@ -22,6 +22,10 @@ var weapon_name = "AR-4"
 var weapon_model
 var mobile_ui
 var health_flash = 0.0
+var jump_requested = false
+var recoil_pitch = 0.0
+var recoil_return_speed = 8.0
+var bullet_script = preload("res://scripts/projectile.gd")
 
 func setup(main, data):
     world = main
@@ -190,7 +194,8 @@ func _input(event):
 
 func _physics_process(delta):
     rotation.y = yaw
-    camera.rotation.x = pitch
+    recoil_pitch = move_toward(recoil_pitch,0.0,recoil_return_speed * delta)
+    camera.rotation.x = clampf(pitch + recoil_pitch,-1.35,1.35)
     fire_timer = maxf(0.0,fire_timer-delta)
     if reload_timer > 0.0:
         reload_timer = maxf(0.0,reload_timer-delta)
@@ -230,27 +235,28 @@ func _shoot():
     fire_timer = float(weapon_data.rate)
     _eject_casing()
     var muzzle = camera.global_position + (-camera.global_transform.basis.z * 0.75) + camera.global_transform.basis.x * 0.20
+    var kind = str(weapon_data.get("kind","rifle"))
+    var bullet_speed = 720.0
+    if kind == "pistol" or kind == "revolver":
+        bullet_speed = 390.0
+    elif kind == "shotgun":
+        bullet_speed = 330.0
+    elif kind == "sniper" or kind == "dmr":
+        bullet_speed = 900.0
+    elif kind == "smg":
+        bullet_speed = 480.0
+    var spread = float(weapon_data.spread)
+    var direction = -camera.global_transform.basis.z
     for i in range(int(weapon_data.pellets)):
-        var spread = float(weapon_data.spread)
-        var direction = -camera.global_transform.basis.z
-        direction += camera.global_transform.basis.x * randf_range(-spread,spread)
-        direction += camera.global_transform.basis.y * randf_range(-spread,spread)
-        var ray_end = camera.global_position + direction.normalized() * 120.0
-        var query = PhysicsRayQueryParameters3D.create(camera.global_position,ray_end)
-        query.exclude = [self]
-        query.collision_mask = 3
-        var hit = get_world_3d().direct_space_state.intersect_ray(query)
-        if not hit.is_empty():
-            var collider = hit.collider
-            var enemy = collider.get_parent() if collider is Area3D else collider
-            var is_headshot = collider is Area3D and collider.has_meta("head_hitbox")
-            if is_instance_valid(enemy) and enemy.has_method("take_damage"):
-                var damage = int(weapon_data.damage)
-                if is_headshot:
-                    damage = int(round(float(damage) * float(weapon_data.head_mult)))
-                var killed = enemy.take_damage(damage,is_headshot)
-                if is_instance_valid(world):
-                    world.show_hit_feedback(is_headshot,killed)
+        var shot_direction = direction
+        shot_direction += camera.global_transform.basis.x * randf_range(-spread,spread)
+        shot_direction += camera.global_transform.basis.y * randf_range(-spread,spread)
+        shot_direction = shot_direction.normalized()
+        var projectile = Node3D.new()
+        projectile.set_script(bullet_script)
+        world.world_root.add_child(projectile)
+        projectile.setup(self,int(weapon_data.damage),float(weapon_data.head_mult),muzzle,shot_direction * bullet_speed)
+    recoil_pitch = minf(recoil_pitch + (0.008 + spread * 0.32),0.14)
     _muzzle_flash(muzzle)
     if is_instance_valid(weapon_model):
         weapon_model.position.z = -0.49
