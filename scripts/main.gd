@@ -158,8 +158,8 @@ func _make_menu_base(subtitle):
 func _add_menu_button(label_text, callback):
     var b = Button.new()
     b.text = label_text
-    b.custom_minimum_size = Vector2(480, 62)
-    b.add_theme_font_size_override("font_size", 21)
+    b.custom_minimum_size = Vector2(220, 58)
+    b.add_theme_font_size_override("font_size", 16)
     b.add_theme_color_override("font_color", Color(0.9, 0.94, 0.96))
     var normal = StyleBoxFlat.new()
     normal.bg_color = Color(0.055,0.085,0.105,0.96)
