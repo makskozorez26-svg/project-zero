@@ -833,7 +833,7 @@ func register_kill(victim_name, headshot = false):
 
 func _refresh_kill_feed():
     if is_instance_valid(kill_feed_label):
-        kill_feed_label.text = "\\n".join(kill_feed_entries)
+        kill_feed_label.text = "\n".join(kill_feed_entries)
 
 func _finish_bomb_round(attacker_won):
     if bomb_result:
