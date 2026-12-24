@@ -93,6 +93,9 @@ func _load_save():
         selected_map = clampi(selected_map, 0, MAPS.size() - 1)
         selected_mode = clampi(int(cfg.get_value("profile", "mode", 0)), 0, GAME_MODES.size() - 1)
         selected_side = clampi(int(cfg.get_value("profile", "side", 0)), 0, SIDES.size() - 1)
+        var saved_mode_maps: Array = MODE_MAPS[selected_mode]
+        if not saved_mode_maps.has(selected_map):
+            selected_map = int(saved_mode_maps[0])
 
 func _save():
     var cfg = ConfigFile.new()
@@ -316,8 +319,15 @@ func _show_main_menu():
     stats.add_theme_font_size_override("font_size",17)
     stats.add_theme_color_override("font_color",Color(0.76,0.86,0.90))
     side.add_child(stats)
+    var rules = Label.new()
+    rules.text = "РЕЖИМ / ПРАВИЛА\n" + ("5:00  •  ВОЗРОЖДЕНИЕ  •  БОЛЬШЕ УБИЙСТВ" if selected_mode == 0 else "ПЕРВЫЙ ДО 8 РАУНДОВ  •  ЗАКЛАДКА / ОБЕЗВРЕЖИВАНИЕ")
+    rules.position = Vector2(22,380)
+    rules.size = Vector2(235,62)
+    rules.add_theme_font_size_override("font_size",12)
+    rules.add_theme_color_override("font_color",Color(0.94,0.68,0.34))
+    side.add_child(rules)
     var footer = Label.new()
-    footer.text = "PROJECT ZERO   •   TACTICAL FPS   •   BUILD 0.4"
+    footer.text = "PROJECT ZERO   •   TACTICAL FPS   •   BUILD 0.5"
     footer.position = Vector2(50,665)
     footer.add_theme_font_size_override("font_size",12)
     footer.add_theme_color_override("font_color",Color(0.55,0.66,0.71))
@@ -595,7 +605,7 @@ func _show_buy_menu():
     list.add_theme_constant_override("separation",7)
     panel.add_child(list)
     for id in WEAPONS.keys():
-        if id == "Knife":
+        if id == "Knife" or id == "Pistol":
             continue
         var data = WEAPONS[id]
         var buy = Button.new()
@@ -626,6 +636,8 @@ func _update_buy_timer_label():
 
 func _purchase_round_weapon(id):
     if not buy_active or not WEAPONS.has(id) or id == "Knife":
+        return
+    if selected_weapon == id:
         return
     var price = int(WEAPONS[id].price)
     if credits < price:
@@ -1291,7 +1303,10 @@ func toggle_scoreboard(show_scoreboard):
     if is_instance_valid(scoreboard_panel):
         scoreboard_panel.visible = show_scoreboard
         if show_scoreboard and is_instance_valid(scoreboard_label):
-            scoreboard_label.text = "PROJECT ZERO  /  SCOREBOARD\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d\n\nTIME LEFT  %02d:%02d" % [session_kills,session_deaths,bot_kills,session_kills,int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60]
+            if selected_mode == 1:
+                scoreboard_label.text = "PROJECT ZERO  /  BOMB MATCH\nROUND %02d  |  FIRST TO 8\nCT  %d  :  %d  T\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d" % [round_number,round_wins_ct,round_wins_t,session_kills,session_deaths,bot_kills,session_kills]
+            else:
+                scoreboard_label.text = "PROJECT ZERO  /  SCOREBOARD\n\nPLAYER                 KILLS       DEATHS\nYOU                         %02d             %02d\nOPPOSING BOT TEAM          %02d             %02d\n\nTIME LEFT  %02d:%02d" % [session_kills,session_deaths,bot_kills,session_kills,int(tdm_time_remaining / 60.0),int(tdm_time_remaining) % 60]
 
 func _build_hud():
     hud = CanvasLayer.new()
