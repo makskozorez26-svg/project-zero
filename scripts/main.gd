@@ -12,7 +12,8 @@ const WEAPONS = {
     "LMG": {"name":"Atlas LMG", "price":1800, "damage":23, "mag":60, "reserve":240, "rate":0.085, "pellets":1, "spread":0.019, "reload":2.45, "kind":"lmg", "head_mult":2.2},
     "Burst": {"name":"Kestrel-3 Burst", "price":1450, "damage":31, "mag":27, "reserve":162, "rate":0.16, "pellets":1, "spread":0.009, "reload":1.6, "kind":"burst", "head_mult":2.4},
     "Revolver": {"name":"R-44 Revolver", "price":1100, "damage":62, "mag":6, "reserve":48, "rate":0.48, "pellets":1, "spread":0.004, "reload":1.9, "kind":"revolver", "head_mult":2.6},
-    "Sniper": {"name":"Longshot .308", "price":2300, "damage":115, "mag":5, "reserve":35, "rate":1.0, "pellets":1, "spread":0.0005, "reload":2.2, "kind":"sniper", "head_mult":3.0}
+    "Sniper": {"name":"Longshot .308", "price":2300, "damage":115, "mag":5, "reserve":35, "rate":1.0, "pellets":1, "spread":0.0005, "reload":2.2, "kind":"sniper", "head_mult":3.0},
+    "M98": {"name":"M-98 Heavy", "price":2850, "damage":145, "mag":5, "reserve":25, "rate":1.25, "pellets":1, "spread":0.00035, "reload":2.65, "kind":"sniper", "head_mult":3.2}
 }
 const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT", "OLD TOWN: MARKET"]
 const GAME_MODES = ["CLASSIC", "BOMB DEFUSAL"]
