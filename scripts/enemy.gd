@@ -45,6 +45,15 @@ func _build_model():
     model_root = Node3D.new()
     add_child(model_root)
     var is_terrorist = str(get_meta("team","T")) == "T"
+    var model_path = "res://assets/models/soldier_camouflage.glb" if is_terrorist else "res://assets/models/special_forces.glb"
+    if ResourceLoader.exists(model_path):
+        var model_scene = load(model_path) as PackedScene
+        if model_scene != null:
+            var imported_model = model_scene.instantiate()
+            model_root.add_child(imported_model)
+            _fit_imported_model(imported_model)
+            _build_imported_rifle()
+            return
     var uniforms = [Color(0.10,0.15,0.17),Color(0.20,0.15,0.11),Color(0.08,0.14,0.11)] if not is_terrorist else [Color(0.24,0.20,0.14),Color(0.19,0.16,0.12),Color(0.16,0.17,0.15)]
     var armor_colors = [Color(0.23,0.29,0.31),Color(0.31,0.24,0.17),Color(0.16,0.25,0.20)] if not is_terrorist else [Color(0.31,0.27,0.19),Color(0.27,0.20,0.14),Color(0.23,0.24,0.21)]
     var uniform = _material(uniforms[enemy_variant])
@@ -133,6 +142,41 @@ func _build_model():
     _part(weapon_root,BoxMesh.new(),Vector3(0,0.12,-0.12),Vector3(0.06,0.06,0.18),dark)
     _part(weapon_root,BoxMesh.new(),Vector3(0,0.105,-0.20),Vector3(0.09,0.045,0.16),metal)
     _part(weapon_root,BoxMesh.new(),Vector3(0,-0.07,-0.16),Vector3(0.045,0.18,0.055),fabric)
+
+func _fit_imported_model(imported_model: Node3D):
+    var combined_bounds = AABB()
+    var found_mesh = false
+    for node in imported_model.find_children("*","MeshInstance3D",true,false):
+        if not node is MeshInstance3D:
+            continue
+        var mesh_node = node as MeshInstance3D
+        if mesh_node.mesh == null:
+            continue
+        var relative_transform = imported_model.global_transform.affine_inverse() * mesh_node.global_transform
+        var mesh_bounds = relative_transform * mesh_node.get_aabb()
+        if not found_mesh:
+            combined_bounds = mesh_bounds
+            found_mesh = true
+        else:
+            combined_bounds = combined_bounds.merge(mesh_bounds)
+    if found_mesh and combined_bounds.size.y > 0.01:
+        var fit_scale = 1.72 / combined_bounds.size.y
+        imported_model.scale = Vector3.ONE * fit_scale
+        imported_model.position = Vector3(-combined_bounds.get_center().x * fit_scale,-0.86 - combined_bounds.position.y * fit_scale,-combined_bounds.get_center().z * fit_scale)
+
+func _build_imported_rifle():
+    weapon_root = Node3D.new()
+    weapon_root.position = Vector3(0.24,0.16,-0.34)
+    model_root.add_child(weapon_root)
+    var dark = _material(Color(0.045,0.055,0.06),0.55)
+    var metal = _material(Color(0.27,0.31,0.33),0.72)
+    var grip = _material(Color(0.13,0.12,0.10),0.05)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,0.02),Vector3(0.10,0.12,0.30),dark)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0,-0.22),Vector3(0.075,0.075,0.34),metal)
+    var barrel = _part(weapon_root,CylinderMesh.new(),Vector3(0,0,-0.49),Vector3(0.022,0.022,0.28),metal)
+    barrel.rotation.x = PI/2.0
+    _part(weapon_root,BoxMesh.new(),Vector3(0,-0.12,0.02),Vector3(0.075,0.20,0.10),grip)
+    _part(weapon_root,BoxMesh.new(),Vector3(0,0.10,-0.12),Vector3(0.06,0.05,0.18),dark)
 
 func _build_head_hitbox():
     head_area = Area3D.new()
