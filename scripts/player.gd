@@ -463,11 +463,13 @@ func _play_reload_animation():
     reload_tween.parallel().tween_property(weapon_model,"rotation:z",0.0,0.24)
     reload_tween.parallel().tween_property(weapon_model,"position:y",-0.28,0.24)
 
-func take_enemy_damage(amount):
+func take_enemy_damage(amount,attacker_name = "BOT"):
     if not is_instance_valid(world) or not world.combat_active:
         return
     health = maxi(0,health-amount)
     if health <= 0:
+        if is_instance_valid(world):
+            world.register_player_death(attacker_name)
         health = 100
         global_position = Vector3(0,1,25) if world.player_side == "CT" else Vector3(0,1,-25)
     if is_instance_valid(world):
