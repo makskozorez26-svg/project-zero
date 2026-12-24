@@ -875,7 +875,7 @@ func _update_bomb_mode(delta):
     elif player_side == "T" and is_instance_valid(player):
         var near_a = player.global_position.distance_to(bomb_site_a) <= 4.0
         var near_b = player.global_position.distance_to(bomb_site_b) <= 4.0
-        if (near_a or near_b) and Input.is_key_pressed(KEY_E):
+        if (near_a or near_b) and (Input.is_key_pressed(KEY_E) or player.interact_pressed):
             bomb_hold_progress += delta
             if bomb_hold_progress >= 3.0:
                 bomb_planted = true
