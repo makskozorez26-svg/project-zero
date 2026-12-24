@@ -1,0 +1,30 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Build Android APK
+        run: |
+          mkdir -p build
+          godot --headless --verbose --export-debug "Android" build/PROJECT_ZERO-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT_ZERO-debug-apk
+          path: build/PROJECT_ZERO-debug.apk
+          if-no-files-found: error
