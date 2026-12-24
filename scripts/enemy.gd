@@ -49,11 +49,12 @@ func _build_model():
     if ResourceLoader.exists(model_path):
         var model_scene = load(model_path) as PackedScene
         if model_scene != null:
-            var imported_model = model_scene.instantiate()
-            model_root.add_child(imported_model)
-            _fit_imported_model(imported_model)
-            _build_imported_rifle()
-            return
+            var imported_model = model_scene.instantiate() as Node3D
+            if imported_model != null:
+                model_root.add_child(imported_model)
+                _fit_imported_model(imported_model)
+                _build_imported_rifle()
+                return
     var uniforms = [Color(0.10,0.15,0.17),Color(0.20,0.15,0.11),Color(0.08,0.14,0.11)] if not is_terrorist else [Color(0.24,0.20,0.14),Color(0.19,0.16,0.12),Color(0.16,0.17,0.15)]
     var armor_colors = [Color(0.23,0.29,0.31),Color(0.31,0.24,0.17),Color(0.16,0.25,0.20)] if not is_terrorist else [Color(0.31,0.27,0.19),Color(0.27,0.20,0.14),Color(0.23,0.24,0.21)]
     var uniform = _material(uniforms[enemy_variant])
