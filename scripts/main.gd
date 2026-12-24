@@ -222,7 +222,8 @@ func _show_inventory():
         if data.is_empty():
             continue
         var item = Label.new()
-        item.text = ("▶  " if id == selected_weapon else "     ") + str(data.name) + "     /     %d DMG     /     %d MAG" % [int(data.damage),int(data.mag)]
+        var prefix = "▶  " if id == selected_weapon else "     "
+        item.text = "%s%s     /     %d DMG     /     %d MAG" % [prefix,str(data.name),int(data.damage),int(data.mag)]
         item.add_theme_font_size_override("font_size",17)
         item.add_theme_color_override("font_color",Color(1.0,0.72,0.34) if id == selected_weapon else Color(0.72,0.82,0.86))
         list.add_child(item)
