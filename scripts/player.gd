@@ -37,12 +37,20 @@ func setup(main, data):
     add_child(col)
     camera = Camera3D.new()
     camera.position = Vector3(0,0.55,0)
-    camera.current = true
+    camera.current = false
     camera.fov = 78.0
+    camera.near = 0.05
+    camera.far = 250.0
     add_child(camera)
+    camera.make_current()
+    call_deferred("_activate_game_camera")
     _build_weapon_model()
     _make_mobile_ui()
     _add_actions()
+
+func _activate_game_camera():
+    if is_instance_valid(camera) and is_inside_tree():
+        camera.make_current()
 
 func _add_actions():
     var actions = ["move_forward","move_back","move_left","move_right","fire","reload","jump"]
