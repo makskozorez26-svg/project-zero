@@ -21,7 +21,7 @@ const GAME_MODES = ["TEAM DEATHMATCH", "BOMB DEFUSAL"]
 const SIDES = ["CT / SPECIAL FORCES", "T / TERRORISTS"]
 const BOT_NICKS = ["Raven","Viper","Mako","Ghost","Kobra","Nomad","Stryke","Zero"]
 var credits = 500
-var owned = ["Pistol", "Rifle"]
+var owned = ["Pistol", "Rifle", "Knife"]
 var selected_weapon = "Rifle"
 var selected_map = 0
 var selected_mode = 0
@@ -29,8 +29,8 @@ var selected_side = 0
 var player_side = "CT"
 var kill_feed_label
 var kill_feed_entries = []
-var bomb_site_a = Vector3(-15,0, -13)
-var bomb_site_b = Vector3(15,0, -13)
+var bomb_site_a = Vector3(-23,0, -20)
+var bomb_site_b = Vector3(23,0, 20)
 var bomb_planted = false
 var bomb_position = Vector3.ZERO
 var bomb_timer = 0.0
@@ -84,6 +84,8 @@ func _load_save():
         selected_weapon = str(cfg.get_value("profile", "weapon", "Rifle"))
         selected_map = int(cfg.get_value("profile", "map", 0))
         profile_stats = cfg.get_value("profile", "stats", profile_stats)
+        if not owned.has("Knife"):
+            owned.append("Knife")
         if not owned.has(selected_weapon):
             selected_weapon = "Rifle"
         selected_map = clampi(selected_map, 0, MAPS.size() - 1)
@@ -263,7 +265,7 @@ func _show_main_menu():
     map_name.add_theme_color_override("font_color",Color(0.94,0.97,0.99))
     center.add_child(map_name)
     var map_desc = Label.new()
-    map_desc.text = ["ПОРТОВАЯ ЗОНА  •  СРЕДНЯЯ ДИСТАНЦИЯ","УКРЕПЛЁННЫЙ ОБЪЕКТ  •  БЛИЖНИЙ БОЙ","ГОРОДСКОЙ СЕКТОР  •  НОЧНАЯ ОПЕРАЦИЯ"][selected_map]
+    map_desc.text = ["ПОРТОВАЯ ЗОНА  •  КОНТЕЙНЕРНЫЕ МАРШРУТЫ","УКРЕПЛЁННЫЙ ОБЪЕКТ  •  ПРОМЫШЛЕННЫЙ БОЙ","ГОРОДСКОЙ СЕКТОР  •  НОЧНАЯ ОПЕРАЦИЯ","СТАРЫЙ ГОРОД  •  УЛИЦЫ И ДВОРЫ"][selected_map]
     map_desc.position = Vector2(30,112)
     map_desc.size = Vector2(510,30)
     map_desc.add_theme_font_size_override("font_size",14)
@@ -754,10 +756,12 @@ func _build_level():
     sun.shadow_enabled = true
     world_root.add_child(sun)
     var ground = Color(0.17,0.20,0.21) if selected_map == 0 else (Color(0.13,0.15,0.15) if selected_map == 1 else Color(0.105,0.12,0.16))
-    _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(68,0.6,68), ground, true, 0.96)
+    var map_extent = 90.0 if selected_mode == 1 else 68.0
+    var map_half = map_extent * 0.5
+    _box("Asphalt floor", Vector3(0,-0.3,0), Vector3(map_extent,0.6,map_extent), ground, true, 0.96)
     for side in [-1, 1]:
-        _box("Perimeter wall", Vector3(side * 34,2,0), Vector3(0.6,4,68), Color(0.11,0.14,0.16), true)
-        _box("Perimeter wall", Vector3(0,2,side * 34), Vector3(68,4,0.6), Color(0.11,0.14,0.16), true)
+        _box("Perimeter wall", Vector3(side * map_half,2,0), Vector3(0.6,4,map_extent), Color(0.11,0.14,0.16), true)
+        _box("Perimeter wall", Vector3(0,2,side * map_half), Vector3(map_extent,4,0.6), Color(0.11,0.14,0.16), true)
     if selected_map == 0:
         _build_harbor()
     elif selected_map == 1:
@@ -877,6 +881,14 @@ func _add_expanded_map_flanks():
             _box("Flank cover",Vector3(side*25,0.85,z),Vector3(3.2,1.7,2.2),Color(0.29,0.31,0.30),true,0.9)
     for z in [-29.0,29.0]:
         _box("Long route barricade",Vector3(0,0.7,z),Vector3(24,1.4,1.2),Color(0.24,0.27,0.27),true)
+    if selected_mode == 1:
+        for side in [-1.0,1.0]:
+            _box("Bomb mode outer warehouse",Vector3(side*37.0,3.0,0),Vector3(7.0,6.0,24.0),Color(0.16,0.20,0.21),true,0.72,0.24)
+            _box("Warehouse loading canopy",Vector3(side*37.0,6.2,0),Vector3(8.0,0.35,25.0),Color(0.09,0.12,0.14),true,0.48,0.55)
+            for z in [-12.0,0.0,12.0]:
+                _box("Outer lane cargo cover",Vector3(side*30.0,1.2,z),Vector3(4.0,2.4,5.0),Color(0.28,0.24,0.18),true,0.62,0.18)
+                _light(Vector3(side*37.0,5.2,z),Color(1.0,0.72,0.42),1.0,10.0)
+        _box("Bomb route central barrier",Vector3(0,0.65,0),Vector3(2.0,1.3,48.0),Color(0.21,0.24,0.25),true)
 
 func _add_bomb_sites():
     if selected_mode != 1:
