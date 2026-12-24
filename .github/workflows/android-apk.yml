@@ -79,10 +79,32 @@ jobs:
         run: |
           keytool -genkeypair -v -keystore /tmp/project-zero-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PROJECT ZERO, OU=Development, O=PROJECT ZERO, L=Unknown, ST=Unknown, C=US"
 
-      - name: Build Android APK
+      - name: Diagnose Godot project and Android export configuration
+        shell: bash
         run: |
+          set -euxo pipefail
+          echo "=== Tool versions ==="
+          godot --version
           java -version
-          godot --headless --verbose --export-debug "Android" build/PROJECT_ZERO-debug.apk
+          echo "=== Android SDK environment ==="
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nJAVA_HOME=%s\n' "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$JAVA_HOME"
+          ls -la "$ANDROID_HOME"
+          ls -la "$ANDROID_HOME/ndk"
+          ls -la "$ANDROID_HOME/cmake"
+          echo "=== Godot editor settings ==="
+          cat "$HOME/.config/godot/editor_settings-4.tres"
+          echo "=== Godot editor project scan ==="
+          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-editor-scan.log
+          echo "=== Android export ==="
+          mkdir -p build
+          godot --headless --path . --verbose --export-debug "Android" build/PROJECT_ZERO-debug.apk 2>&1 | tee /tmp/godot-export.log
+          test -s build/PROJECT_ZERO-debug.apk
+
+      - name: Build artifact metadata
+        if: success()
+        run: |
+          ls -lh build/PROJECT_ZERO-debug.apk
+          sha256sum build/PROJECT_ZERO-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
