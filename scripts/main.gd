@@ -316,16 +316,32 @@ func _choose_weapon(id):
     _show_shop()
 
 func _start_game():
-    menu_layer.visible = false
+    if is_instance_valid(menu_layer):
+        menu_layer.visible = false
     profile_stats.matches = int(profile_stats.get("matches",0)) + 1
     session_kills = 0
     session_headshots = 0
     _save()
     _build_level()
+    _ensure_fallback_camera()
     _spawn_player()
     _spawn_enemies()
     _build_hud()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _ensure_fallback_camera():
+    # Keep a valid world camera active even if the player camera fails to initialize.
+    var fallback = get_node_or_null("FallbackGameCamera") as Camera3D
+    if fallback == null:
+        fallback = Camera3D.new()
+        fallback.name = "FallbackGameCamera"
+        fallback.fov = 78.0
+        fallback.near = 0.05
+        fallback.far = 250.0
+        add_child(fallback)
+    fallback.global_position = Vector3(0, 1.65, 16)
+    fallback.look_at(Vector3(0, 1.65, 0), Vector3.UP)
+    fallback.make_current()
 
 func _mat(color, roughness = 0.8, metallic = 0.0, emission = Color.BLACK):
     var mat = StandardMaterial3D.new()
