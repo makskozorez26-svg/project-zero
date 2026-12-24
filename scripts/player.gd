@@ -76,7 +76,10 @@ func _add_actions():
     _bind_key("move_left",KEY_A)
     _bind_key("move_right",KEY_D)
     _bind_key("reload",KEY_R)
-    _bind_key("jump",KEY_SPACE)\n    if not InputMap.has_action("inspect_weapon"):\n        InputMap.add_action("inspect_weapon")\n    _bind_key("inspect_weapon",KEY_T)
+    _bind_key("jump",KEY_SPACE)
+    if not InputMap.has_action("inspect_weapon"):
+        InputMap.add_action("inspect_weapon")
+    _bind_key("inspect_weapon",KEY_T)
     if InputMap.action_get_events("fire").is_empty():
         var mouse = InputEventMouseButton.new()
         mouse.button_index = MOUSE_BUTTON_LEFT
@@ -285,6 +288,8 @@ func _physics_process(delta):
     move_and_slide()
     if Input.is_action_just_pressed("reload"):
         _reload()
+    if Input.is_action_just_pressed("inspect_weapon"):
+        _inspect_weapon()
     if fire_pressed or Input.is_action_pressed("fire"):
         _shoot()
     if is_instance_valid(world):

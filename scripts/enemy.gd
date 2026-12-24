@@ -164,7 +164,7 @@ func _has_line_of_sight(origin,destination):
     return not hit.is_empty() and hit.collider == target
 
 func _fire_at_player():
-    if dead or not is_instance_valid(target) or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
+    if dead or not is_inside_tree() or not is_instance_valid(target) or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0:
         return
     var origin = global_position + Vector3(0,0.55,0) + (-global_transform.basis.z * 0.55)
     var destination = target.global_position + Vector3(0,0.28,0)
@@ -184,7 +184,7 @@ func _fire_at_player():
 
 
 func _draw_tracer(start_pos,end_pos):
-    if dead or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0 or not is_instance_valid(game.world_root):
+    if dead or not is_inside_tree() or not is_instance_valid(game) or not game.combat_active or game.enemies_left <= 0 or not is_instance_valid(game.world_root):
         return
     var mesh = ImmediateMesh.new()
     var material = StandardMaterial3D.new()
@@ -204,6 +204,11 @@ func _draw_tracer(start_pos,end_pos):
 
 func stop_combat():
     dead = true
+    collision_layer = 0
+    collision_mask = 0
+    if is_instance_valid(head_area):
+        head_area.monitoring = false
+        head_area.monitorable = false
     if is_instance_valid(weapon_root):
         weapon_root.visible = false
     velocity = Vector3.ZERO
@@ -219,6 +224,12 @@ func take_damage(amount,is_headshot = false):
     health -= amount
     if health <= 0:
         dead = true
+        collision_layer = 0
+        collision_mask = 0
+        if is_instance_valid(head_area):
+            head_area.monitoring = false
+            head_area.monitorable = false
+        velocity = Vector3.ZERO
         if is_instance_valid(game):
             game.enemy_down(is_headshot)
         queue_free()

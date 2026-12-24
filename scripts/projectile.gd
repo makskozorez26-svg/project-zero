@@ -47,6 +47,9 @@ func _physics_process(delta):
     query.collide_with_areas = true
     var hit = get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty():
+        if not is_instance_valid(shooter) or not is_instance_valid(shooter.world) or not shooter.world.combat_active or shooter.world.enemies_left <= 0:
+            queue_free()
+            return
         _impact(hit)
         return
     global_position = next_position
@@ -54,6 +57,9 @@ func _physics_process(delta):
         look_at(global_position + velocity.normalized(),Vector3.UP)
 
 func _impact(hit):
+    if not is_instance_valid(shooter) or not is_instance_valid(shooter.world) or not shooter.world.combat_active or shooter.world.enemies_left <= 0:
+        queue_free()
+        return
     var collider = hit.collider
     var enemy = collider.get_parent() if collider is Area3D else collider
     var is_headshot = collider is Area3D and collider.has_meta("head_hitbox")
