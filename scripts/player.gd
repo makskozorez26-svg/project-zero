@@ -21,7 +21,11 @@ var fire_button
 var sprint_button
 var jump_button
 var reload_button
+var aim_button
+var scope_overlay
 var fire_pressed = false
+var aim_pressed = false
+var is_aiming = false
 var weapon_data = {}
 var weapon_name = "AR-4"
 var weapon_model
@@ -67,7 +71,7 @@ func _activate_game_camera():
         camera.make_current()
 
 func _add_actions():
-    var actions = ["move_forward","move_back","move_left","move_right","fire","reload","jump"]
+    var actions = ["move_forward","move_back","move_left","move_right","fire","reload","jump","aim"]
     for action in actions:
         if not InputMap.has_action(action):
             InputMap.add_action(action)
@@ -81,6 +85,10 @@ func _add_actions():
         var mouse = InputEventMouseButton.new()
         mouse.button_index = MOUSE_BUTTON_LEFT
         InputMap.action_add_event("fire",mouse)
+    if InputMap.action_get_events("aim").is_empty():
+        var aim_mouse = InputEventMouseButton.new()
+        aim_mouse.button_index = MOUSE_BUTTON_RIGHT
+        InputMap.action_add_event("aim",aim_mouse)
 
 func _bind_key(action,keycode):
     if InputMap.action_get_events(action).is_empty():
@@ -192,7 +200,9 @@ func _weapon_cylinder(pos,radius,height,mat):
     weapon_model.add_child(mesh)
 
 func _input(event):
-    if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+        aim_pressed = event.pressed
+    elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         yaw -= event.relative.x * 0.0022
         pitch = clampf(pitch - event.relative.y * 0.0022,-1.35,1.35)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -234,7 +244,7 @@ func _unhandled_input(_event):
     pass
 
 func _touch_button_at(pos):
-    for pair in [[fire_button,"fire"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"]]:
+    for pair in [[fire_button,"fire"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"],[aim_button,"aim"]]:
         var control = pair[0]
         if is_instance_valid(control) and control.get_global_rect().has_point(pos):
             return pair[1]
@@ -252,12 +262,23 @@ func _set_touch_action(action,pressed):
                 _jump()
         "sprint":
             speed = 7.6 if pressed else 5.2
+        "aim":
+            aim_pressed = pressed
 
 
 func _physics_process(delta):
     rotation.y = yaw
     recoil_pitch = move_toward(recoil_pitch,0.0,recoil_return_speed * delta)
     camera.rotation.x = clampf(pitch + recoil_pitch,-1.35,1.35)
+    var sniper_class = str(weapon_data.get("kind","")) == "sniper" or str(weapon_data.get("kind","")) == "dmr"
+    is_aiming = sniper_class and (aim_pressed or Input.is_action_pressed("aim"))
+    var target_fov = 24.0 if str(weapon_data.get("kind","")) == "sniper" else 38.0
+    camera.fov = lerpf(camera.fov,target_fov if is_aiming else 78.0,clampf(delta*12.0,0.0,1.0))
+    if is_instance_valid(weapon_model):
+        var target_weapon_pos = Vector3(0.0,-0.23,-0.42) if is_aiming else Vector3(0.31,-0.28,-0.58)
+        weapon_model.position = weapon_model.position.lerp(target_weapon_pos,clampf(delta*10.0,0.0,1.0))
+    if is_instance_valid(scope_overlay):
+        scope_overlay.visible = is_aiming and str(weapon_data.get("kind","")) == "sniper"
     fire_timer = maxf(0.0,fire_timer-delta)
     if reload_timer > 0.0:
         reload_timer = maxf(0.0,reload_timer-delta)
@@ -317,6 +338,8 @@ func _shoot():
         query.collide_with_areas = true
         query.collide_with_bodies = true
         var hit = get_world_3d().direct_space_state.intersect_ray(query)
+        var tracer_end = hit.position if not hit.is_empty() else origin + direction * minf(max_range,18.0)
+        _draw_shot_tracer(origin + direction * 0.45,tracer_end)
         if hit.is_empty():
             continue
         var collider = hit.collider
@@ -327,6 +350,8 @@ func _shoot():
             var killed = enemy.take_damage(final_damage,headshot)
             if is_instance_valid(world):
                 world.show_hit_feedback(headshot,killed)
+                if killed:
+                    world.register_kill(str(enemy.get_meta("callsign","BOT")),headshot)
     var muzzle = origin + (-camera.global_transform.basis.z * 0.75) + camera.global_transform.basis.x * 0.20
     recoil_pitch = minf(recoil_pitch + (0.008 + spread * 0.32),0.14)
     _muzzle_flash(muzzle)
@@ -334,7 +359,44 @@ func _shoot():
         weapon_model.position.z = -0.49
         var tween = create_tween()
         tween.tween_property(weapon_model,"position:z",-0.58,0.10)
+func _draw_shot_tracer(start_pos,end_pos):
+    if not is_instance_valid(world) or not is_instance_valid(world.world_root):
+        return
+    var mesh = ImmediateMesh.new()
+    var material = StandardMaterial3D.new()
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.albedo_color = Color(1.0,0.78,0.38,0.68)
+    material.emission_enabled = true
+    material.emission = Color(1.0,0.42,0.12)
+    material.emission_energy_multiplier = 1.8
+    mesh.surface_begin(Mesh.PRIMITIVE_LINES,material)
+    mesh.surface_add_vertex(start_pos)
+    mesh.surface_add_vertex(start_pos.lerp(end_pos,0.24))
+    mesh.surface_end()
+    var tracer = MeshInstance3D.new()
+    tracer.mesh = mesh
+    world.world_root.add_child(tracer)
+    tracer.add_to_group("combat_transients")
+    get_tree().create_timer(0.075).timeout.connect(tracer.queue_free)
+
 func _muzzle_flash(pos):
+    var flash_mesh = MeshInstance3D.new()
+    var flash_shape = SphereMesh.new()
+    flash_shape.radius = 0.075
+    flash_shape.height = 0.15
+    flash_mesh.mesh = flash_shape
+    var flash_mat = StandardMaterial3D.new()
+    flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    flash_mat.albedo_color = Color(1.0,0.62,0.18,0.95)
+    flash_mat.emission_enabled = true
+    flash_mat.emission = Color(1.0,0.28,0.04)
+    flash_mat.emission_energy_multiplier = 4.0
+    flash_mesh.material_override = flash_mat
+    camera.add_child(flash_mesh)
+    flash_mesh.position = camera.to_local(pos)
+    flash_mesh.scale = Vector3(1.8,0.75,0.75)
+    get_tree().create_timer(0.055).timeout.connect(flash_mesh.queue_free)
     var flash = OmniLight3D.new()
     flash.light_color = Color(1.0,0.62,0.22)
     flash.light_energy = 2.0
@@ -417,6 +479,30 @@ func _make_mobile_ui():
     # Buttons are visual-only controls; all fingers are routed by _input so
     # movement, aim, jump, sprint and fire can remain active simultaneously.
     fire_button = _make_button("●\nFIRE",Vector2(92,92),Vector2(-108,-104),Color(0.76,0.16,0.12,0.92))
+    aim_button = _make_button("◎\nAIM",Vector2(74,74),Vector2(-410,-108),Color(0.12,0.24,0.34,0.94))
+    scope_overlay = Control.new()
+    scope_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    scope_overlay.visible = false
+    mobile_ui.add_child(scope_overlay)
+    var scope_h = ColorRect.new()
+    scope_h.color = Color(0.02,0.025,0.03,0.9)
+    scope_h.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    scope_h.position = Vector2(-85,-1)
+    scope_h.size = Vector2(170,2)
+    scope_overlay.add_child(scope_h)
+    var scope_v = ColorRect.new()
+    scope_v.color = Color(0.02,0.025,0.03,0.9)
+    scope_v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    scope_v.position = Vector2(-1,-85)
+    scope_v.size = Vector2(2,170)
+    scope_overlay.add_child(scope_v)
+    var scope_dot = ColorRect.new()
+    scope_dot.color = Color(0.9,0.25,0.12,0.95)
+    scope_dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    scope_dot.position = Vector2(-2,-2)
+    scope_dot.size = Vector2(4,4)
+    scope_overlay.add_child(scope_dot)
     reload_button = _make_button("↻",Vector2(62,62),Vector2(-225,-104),Color(0.10,0.19,0.24,0.94))
     jump_button = _make_button("↑",Vector2(70,70),Vector2(-126,-218),Color(0.12,0.29,0.24,0.94))
     sprint_button = _make_button("»",Vector2(70,70),Vector2(-315,-104),Color(0.12,0.22,0.28,0.94))
