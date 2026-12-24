@@ -338,6 +338,11 @@ func _physics_process(delta):
     if is_instance_valid(world):
         world.update_hud()
 
+func equip_primary(data):
+    weapon_slots["primary"] = data.duplicate(true)
+    if weapon_name == str(weapon_slots["primary"].get("name","")):
+        _switch_weapon("primary")
+
 func _switch_weapon(slot):
     if not weapon_slots.has(slot) or not is_instance_valid(world) or not world.combat_active:
         return
