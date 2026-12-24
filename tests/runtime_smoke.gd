@@ -46,6 +46,32 @@ func _run_smoke_test() -> void:
     if game.get("world_root").get_child_count() <= 10:
         _fail("classic level geometry was not created")
         return
+    if not game.buy_active:
+        _fail("pre-round buy phase did not open")
+        return
+    game.credits = 1200
+    game._purchase_round_weapon("SMG")
+    if str(classic_player.weapon_slots["primary"].get("kind","")) != "smg":
+        _fail("round purchase did not equip the primary slot")
+        return
+    classic_player._switch_weapon("pistol")
+    if str(classic_player.weapon_data.get("kind","")) != "pistol":
+        _fail("pistol weapon switch failed")
+        return
+    classic_player._switch_weapon("knife")
+    if str(classic_player.weapon_data.get("kind","")) != "knife":
+        _fail("knife weapon switch failed")
+        return
+    classic_player._switch_weapon("primary")
+    if str(classic_player.weapon_data.get("kind","")) != "smg":
+        _fail("switching back to primary weapon failed")
+        return
+    game._begin_combat_round()
+    game.toggle_scoreboard(true)
+    if not game.scoreboard_panel.visible:
+        _fail("Tab scoreboard did not open")
+        return
+    game.toggle_scoreboard(false)
 
     # Tactical bomb mode, terrorist side, sniper ADS and touch interaction.
     game._return_to_menu()
@@ -77,6 +103,7 @@ func _run_smoke_test() -> void:
         return
     sniper_player.aim_pressed = false
     sniper_player._physics_process(0.016)
+    game._begin_combat_round()
 
     sniper_player.global_position = game.bomb_site_a + Vector3(0,0.5,0)
     sniper_player.interact_pressed = true
