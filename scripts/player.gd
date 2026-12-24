@@ -16,6 +16,11 @@ var joystick_origin = Vector2.ZERO
 var joystick_value = Vector2.ZERO
 var look_touch_id = -1
 var last_look = Vector2.ZERO
+var touch_actions = {}
+var fire_button
+var sprint_button
+var jump_button
+var reload_button
 var fire_pressed = false
 var weapon_data = {}
 var weapon_name = "AR-4"
@@ -181,35 +186,63 @@ func _input(event):
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         yaw -= event.relative.x * 0.0022
         pitch = clampf(pitch - event.relative.y * 0.0022,-1.35,1.35)
-    if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+    elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-# GUI buttons consume their own touches before the movement stick and look area.
-func _unhandled_input(event):
-    if event is InputEventScreenTouch:
-        var viewport_size = get_viewport().get_visible_rect().size
+    elif event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x < viewport_size.x * 0.40 and joystick_id == -1:
+            var action = _touch_button_at(event.position)
+            if action != "":
+                touch_actions[event.index] = action
+                _set_touch_action(action,true)
+            elif event.position.x < get_viewport().get_visible_rect().size.x * 0.42 and joystick_id == -1:
                 joystick_id = event.index
                 joystick_origin = event.position
                 joystick_value = Vector2.ZERO
-            elif event.position.x >= viewport_size.x * 0.40 and event.position.y < viewport_size.y * 0.70 and look_touch_id == -1:
+            elif look_touch_id == -1:
                 look_touch_id = event.index
                 last_look = event.position
         else:
+            if touch_actions.has(event.index):
+                _set_touch_action(str(touch_actions[event.index]),false)
+                touch_actions.erase(event.index)
             if event.index == joystick_id:
                 joystick_id = -1
                 joystick_value = Vector2.ZERO
             if event.index == look_touch_id:
                 look_touch_id = -1
     elif event is InputEventScreenDrag:
+        if touch_actions.has(event.index):
+            return
         if event.index == joystick_id:
-            joystick_value = ((event.position - joystick_origin) / 68.0).limit_length(1.0)
+            joystick_value = ((event.position - joystick_origin) / 72.0).limit_length(1.0)
         elif event.index == look_touch_id:
             var delta = event.position - last_look
-            yaw -= delta.x * 0.004
-            pitch = clampf(pitch - delta.y * 0.004,-1.35,1.35)
+            yaw -= delta.x * 0.0042
+            pitch = clampf(pitch - delta.y * 0.0042,-1.35,1.35)
             last_look = event.position
+
+func _unhandled_input(_event):
+    pass
+
+func _touch_button_at(pos):
+    for pair in [[fire_button,"fire"],[reload_button,"reload"],[jump_button,"jump"],[sprint_button,"sprint"]]:
+        var control = pair[0]
+        if is_instance_valid(control) and control.get_global_rect().has_point(pos):
+            return pair[1]
+    return ""
+
+func _set_touch_action(action,pressed):
+    match action:
+        "fire":
+            fire_pressed = pressed
+        "reload":
+            if pressed:
+                _reload()
+        "jump":
+            if pressed:
+                _jump()
+        "sprint":
+            speed = 7.6 if pressed else 5.2
 
 
 func _physics_process(delta):
@@ -347,23 +380,19 @@ func _make_mobile_ui():
     mobile_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mobile_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     mobile_layer.add_child(mobile_ui)
-    var fire_button = _make_button("FIRE",Vector2(112,88),Vector2(-132,-112),Color(0.85,0.18,0.12,0.92))
-    fire_button.button_down.connect(func(): fire_pressed = true)
-    fire_button.button_up.connect(func(): fire_pressed = false)
-    var reload_button = _make_button("RELOAD",Vector2(104,62),Vector2(-258,-112),Color(0.18,0.28,0.34,0.94))
-    reload_button.pressed.connect(_reload)
-    var jump_button = _make_button("JUMP",Vector2(88,62),Vector2(-150,-220),Color(0.19,0.35,0.28,0.94))
-    jump_button.button_down.connect(_jump)
-    var sprint_button = _make_button("SPRINT",Vector2(100,58),Vector2(-390,-112),Color(0.20,0.28,0.34,0.88))
-    sprint_button.button_down.connect(func(): speed = 7.6)
-    sprint_button.button_up.connect(func(): speed = 5.2)
+    # Buttons are visual-only controls; all fingers are routed by _input so
+    # movement, aim, jump, sprint and fire can remain active simultaneously.
+    fire_button = _make_button("●\nFIRE",Vector2(92,92),Vector2(-108,-104),Color(0.76,0.16,0.12,0.92))
+    reload_button = _make_button("↻",Vector2(62,62),Vector2(-225,-104),Color(0.10,0.19,0.24,0.94))
+    jump_button = _make_button("↑",Vector2(70,70),Vector2(-126,-218),Color(0.12,0.29,0.24,0.94))
+    sprint_button = _make_button("»",Vector2(70,70),Vector2(-315,-104),Color(0.12,0.22,0.28,0.94))
     var hint = Label.new()
-    hint.text = "LEFT: MOVE     RIGHT: LOOK"
-    hint.position = Vector2(18,-35)
+    hint.text = "MOVE"
+    hint.position = Vector2(28,-42)
     hint.anchor_top = 1
     hint.anchor_bottom = 1
-    hint.add_theme_font_size_override("font_size",13)
-    hint.modulate = Color(0.8,0.9,1,0.62)
+    hint.add_theme_font_size_override("font_size",12)
+    hint.modulate = Color(0.8,0.9,1,0.55)
     mobile_ui.add_child(hint)
 
 func _make_button(label_text,button_size,offset,tint):
@@ -375,11 +404,23 @@ func _make_button(label_text,button_size,offset,tint):
     button.anchor_top = 1
     button.anchor_right = 1
     button.anchor_bottom = 1
-    button.modulate = tint
     button.focus_mode = Control.FOCUS_NONE
-    button.mouse_filter = Control.MOUSE_FILTER_STOP
+    button.mouse_filter = Control.MOUSE_FILTER_IGNORE
     button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-    button.add_theme_font_size_override("font_size",16)
+    var normal = StyleBoxFlat.new()
+    normal.bg_color = tint
+    normal.border_color = Color(0.72,0.83,0.87,0.8)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(32)
+    normal.content_margin_left = 6
+    normal.content_margin_right = 6
+    var pressed = normal.duplicate()
+    pressed.bg_color = tint.lightened(0.24)
+    button.add_theme_stylebox_override("normal",normal)
+    button.add_theme_stylebox_override("hover",pressed)
+    button.add_theme_stylebox_override("pressed",pressed)
+    button.add_theme_color_override("font_color",Color(0.94,0.97,1.0))
+    button.add_theme_font_size_override("font_size",17)
     mobile_ui.add_child(button)
     return button
 
