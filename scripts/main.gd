@@ -5,6 +5,7 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 
 const WEAPONS = {
     "Pistol": {"name":"M9 Tactical", "price":0, "damage":28, "mag":15, "reserve":90, "rate":0.28, "pellets":1, "spread":0.008, "reload":1.1, "kind":"pistol", "head_mult":2.5},
+    "Knife": {"name":"Combat Knife", "price":0, "damage":65, "mag":0, "reserve":0, "rate":0.55, "pellets":1, "spread":0.0, "reload":0.0, "kind":"knife", "head_mult":1.5},
     "Rifle": {"name":"AR-4 Carbine", "price":0, "damage":25, "mag":30, "reserve":180, "rate":0.105, "pellets":1, "spread":0.012, "reload":1.55, "kind":"rifle", "head_mult":2.4},
     "SMG": {"name":"Viper-9 SMG", "price":650, "damage":18, "mag":36, "reserve":180, "rate":0.068, "pellets":1, "spread":0.023, "reload":1.35, "kind":"smg", "head_mult":2.2},
     "Shotgun": {"name":"Breach-12", "price":900, "damage":13, "mag":8, "reserve":56, "rate":0.72, "pellets":9, "spread":0.065, "reload":1.8, "kind":"shotgun", "head_mult":1.8},
@@ -16,7 +17,7 @@ const WEAPONS = {
     "M98": {"name":"M-98 Heavy", "price":2850, "damage":145, "mag":5, "reserve":25, "rate":1.25, "pellets":1, "spread":0.00035, "reload":2.65, "kind":"sniper", "head_mult":3.2}
 }
 const MAPS = ["HARBOR: DOCKYARD", "BLACKSITE", "NEON DISTRICT", "OLD TOWN: MARKET"]
-const GAME_MODES = ["CLASSIC", "BOMB DEFUSAL"]
+const GAME_MODES = ["TEAM DEATHMATCH", "BOMB DEFUSAL"]
 const SIDES = ["CT / SPECIAL FORCES", "T / TERRORISTS"]
 const BOT_NICKS = ["Raven","Viper","Mako","Ghost","Kobra","Nomad","Stryke","Zero"]
 var credits = 500
@@ -226,7 +227,7 @@ func _show_main_menu():
     nav.add_child(nav_items)
     menu_root = nav_items
     _add_menu_button("▶   ИГРАТЬ",_start_game)
-    _add_menu_button("АРСЕНАЛ",_show_shop)
+    # Weapon purchases are made during the pre-round buy phase, not in the main menu.
     _add_menu_button("ЭКИПИРОВКА",_show_inventory)
     _add_menu_button("ПРОФИЛЬ",_show_profile)
     _add_menu_button("СМЕНИТЬ КАРТУ",_cycle_map)
@@ -387,12 +388,7 @@ func _show_inventory():
         item.add_theme_font_size_override("font_size",17)
         item.add_theme_color_override("font_color",Color(1.0,0.72,0.34) if id == selected_weapon else Color(0.72,0.82,0.86))
         list.add_child(item)
-    var shop = Button.new()
-    shop.text = "ОТКРЫТЬ АРСЕНАЛ"
-    shop.position = Vector2(770,550)
-    shop.size = Vector2(260,54)
-    shop.pressed.connect(_show_shop)
-    menu_layer.add_child(shop)
+    # Inventory is a loadout overview; purchases happen at round start.
     var back = Button.new()
     back.text = "НАЗАД"
     back.position = Vector2(770,620)
